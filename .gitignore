@@ -1,0 +1,24 @@
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+
+# IDEs e editores
+.vscode/
+.idea/
+
+# Dados temporários e arquivos brutos
+*.xlsx
+*.csv
+data/raw/
