@@ -1,0 +1,36 @@
+#!/usr/bin/env sh
+set -eu
+
+# 1. Bloquear commit direto na main
+current_branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
+if [ "$current_branch" = "main" ]; then
+  echo "[BLOQUEADO] Commit direto na branch 'main' nao e permitido. Crie uma branch curta da historia."
+  exit 1
+fi
+
+staged_files=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# 2. Bloquear .env real e planilhas temporarias (.xlsx/.xls)
+for file in $staged_files; do
+  case "$file" in
+    .env|*/.env|.env.local|*/.env.local)
+      echo "[BLOQUEADO] Tentativa de commitar arquivo de segredos: $file"
+      exit 1
+      ;;
+    *.xlsx|*.xls)
+      echo "[BLOQUEADO] Planilhas de dados nao devem ser versionadas: $file"
+      exit 1
+      ;;
+  esac
+done
+
+# 3. Bloquear uso de passlib em arquivos Python (padrao aprovado: pwdlib[argon2])
+py_files=$(echo "$staged_files" | grep -E '\.py$' || true)
+if [ -n "$py_files" ]; then
+  if git diff --cached -- $py_files | grep -E '^\+.*\bpasslib\b' >/dev/null 2>&1; then
+    echo "[BLOQUEADO] Uso de 'passlib' detectado. Utilize 'pwdlib[argon2]' (Argon2id) conforme AGENTS.md."
+    exit 1
+  fi
+fi
+
+exit 0
