@@ -27,6 +27,7 @@ docker compose exec -T backend pytest tests/unit/test_health.py::test_health_ret
 docker compose exec -T backend python -m app.ingestion.cli --help        # ingestion CLI usage (US-05)
 docker compose cp <arquivo.xlsx> backend:/tmp/download.xlsx             # copy the spreadsheet into the container (never commit .xlsx)
 docker compose exec -T backend python -m app.ingestion.cli --source file --path /tmp/download.xlsx   # idempotent ingestion + quarantine
+docker compose exec -T backend python -m app.ingestion.cli --source web  # authenticated web extraction + idempotent ingestion (US-06)
 docker compose down                     # stop services
 ```
 
