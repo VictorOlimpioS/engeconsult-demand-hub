@@ -52,12 +52,47 @@ priority_score = ((impact_w * 0.45) + (urgency_w * 0.40) + ((5 - effort_w) * 0.1
 
 ## 2. As 4 VIEWs Analíticas (Schema `analytics` — Migration `002_analytics_views`)
 
-Nenhuma VIEW referencia `public.users`:
+Premissas transversais de negócio e segurança:
 
-1. **`analytics.vw_priority_and_portfolio_ranking`**: ranking determinístico (`DENSE_RANK()`) das demandas ativas, faixas `P1 - Crítica` a `P4 - Baixa` e visão de priorização do portfólio.
-2. **`analytics.vw_workload_by_owner_and_area`**: carga ativa, concluída e cancelada, soma de `estimated_days` ativo, contagem de críticas e flag `has_exclusive_conflict` (`>= 2` demandas ativas com dedicação exclusiva por responsável).
-3. **`analytics.vw_schedule_and_delivery_risk`**: classificação de risco (`CONCLUIDA`, `CANCELADA`, `SEM_DATA_FINAL`, `ATRASADA`, `VENCE_EM_7_DIAS`, `NO_PRAZO`), `days_overdue`, `calendar_duration_days` e `schedule_overrun_days` (`calendar_duration_days - estimated_days`).
-4. **`analytics.vw_data_quality_and_anomalies`**: flags de governança (`completed_below_100_pct`, `completed_without_end_date`, `planning_with_progress`, `active_without_end_date`, `observation_blocker_detected`), `anomaly_count` e `anomaly_summary`.
+- **Isolamento analítico (LGPD):** nenhuma VIEW no schema `analytics` referencia `public.users`; todas leem exclusivamente `public.demands`, `public.areas` e `public.people` com nomes explicitamente qualificados (`public.*`).
+- **Backlog comprometido (demandas ativas):** considera-se ativa toda demanda com `status IN ('PLANNING', 'IN_PROGRESS', 'PAUSED')`. Demandas `PAUSED` permanecem no backlog comprometido por ainda reterem compromisso de entrega e capacidade alocada até retomada ou cancelamento formal; apenas `COMPLETED` e `CANCELLED` saem da carga ativa.
+- **Colunas de janela não aditivas para BI:** colunas calculadas com `OVER (PARTITION BY ...)` repetem o valor agregado em cada linha da partição e **não devem ser somadas (`SUM`)** em ferramentas de BI (Power BI / Metabase): usar `MAX`/`AVG` por chave de partição ou deduplicar antes de totalizar. São elas: `project_demand_count`, `project_active_demand_count`, `project_avg_priority_score` (VIEW 1) e `owner_total_active_exclusive_demands` (VIEW 2).
+- **Dias corridos (`calendar_duration_days`):** `end_date - start_date` representa duração em **dias corridos** (calendário, incluindo fins de semana e feriados), enquanto `estimated_days` representa o prazo estimado informado na planilha; logo `schedule_overrun_days = calendar_duration_days - estimated_days` mede a folga/extrapolação de calendário frente à estimativa (pode ser negativo quando a janela de calendário é menor que o estimado).
+
+### 2.1 `analytics.vw_priority_and_portfolio_ranking`
+
+- **Grão:** 1 linha por demanda (`public.demands`).
+- **Faixas de prioridade (`priority_band`):** reaproveita `public.demands.priority_score` já persistido (sem recalcular fórmula no SQL):
+  - `>= 85.00` -> `'P1 - Crítica'`
+  - `>= 65.00` -> `'P2 - Alta'`
+  - `>= 45.00` -> `'P3 - Média'`
+  - `< 45.00` -> `'P4 - Baixa'`
+- **Ranking ativo (`active_priority_rank`):** `DENSE_RANK() OVER (PARTITION BY (status IN ('PLANNING', 'IN_PROGRESS', 'PAUSED')) ORDER BY priority_score DESC, estimated_days ASC)` para demandas ativas e `NULL` para `COMPLETED`/`CANCELLED`, garantindo que demandas encerradas de nota alta nunca empurrem a 1ª demanda ativa para rank 2.
+- **Colunas:** `demand_id`, `external_item_code`, `project_name`, `objective`, `area_code`, `area_name`, `requester_name`, `owner_name`, `status`, `is_active`, `impact`, `urgency`, `effort`, `priority_score`, `priority_band`, `active_priority_rank`, `requires_exclusive_dedication`, `estimated_days`, `progress_pct`, `project_demand_count` *(janela não aditiva)*, `project_active_demand_count` *(janela não aditiva)*, `project_avg_priority_score` *(janela não aditiva, `ROUND(..., 2)`)*.
+
+### 2.2 `analytics.vw_workload_by_owner_and_area`
+
+- **Grão:** 1 linha por par (`owner_id`, `area_id`).
+- **Regras:** `active_estimated_days` soma `estimated_days` apenas das ativas (`0` quando sem ativas); `critical_active_demands` conta ativas com `impact = 'CRITICAL' OR urgency = 'CRITICAL'`; `has_exclusive_conflict` é `TRUE` quando `owner_total_active_exclusive_demands >= 2` somando todas as áreas do responsável.
+- **Colunas:** `owner_id`, `owner_name`, `area_code`, `area_name`, `total_demands`, `active_demands`, `completed_demands`, `cancelled_demands`, `active_estimated_days`, `critical_active_demands`, `active_exclusive_demands`, `owner_total_active_exclusive_demands` *(janela não aditiva por `owner_id`)*, `has_exclusive_conflict`.
+
+### 2.3 `analytics.vw_schedule_and_delivery_risk`
+
+- **Grão:** 1 linha por demanda (`public.demands`).
+- **Classificação (`schedule_risk_status`, ordem estrita):** `COMPLETED` -> `'CONCLUIDA'`, `CANCELLED` -> `'CANCELADA'`, `end_date IS NULL` -> `'SEM_DATA_FINAL'`, `end_date < CURRENT_DATE` -> `'ATRASADA'`, `end_date <= CURRENT_DATE + 7` -> `'VENCE_EM_7_DIAS'`, senão `'NO_PRAZO'`.
+- **Métricas de prazo:** `days_overdue` (`(CURRENT_DATE - end_date)::INTEGER` apenas para ativa vencida, senão `0`), `calendar_duration_days` (`(end_date - start_date)::INTEGER` ou `NULL`), `schedule_overrun_days` (`((end_date - start_date) - estimated_days)::INTEGER` ou `NULL`).
+- **Colunas:** `demand_id`, `external_item_code`, `project_name`, `area_code`, `area_name`, `owner_name`, `status`, `start_date`, `end_date`, `estimated_days`, `progress_pct`, `schedule_risk_status`, `days_overdue`, `calendar_duration_days`, `schedule_overrun_days`.
+
+### 2.4 `analytics.vw_data_quality_and_anomalies`
+
+- **Grão:** 1 linha por demanda (`public.demands`), preservando linhas limpas (`anomaly_count = 0`, `has_anomaly = FALSE`, `anomaly_summary IS NULL`) para cálculo de KPI de conformidade.
+- **As 5 flags de governança:**
+  1. `completed_below_100_pct`: `status = 'COMPLETED' AND progress_pct < 100`
+  2. `completed_without_end_date`: `status = 'COMPLETED' AND end_date IS NULL`
+  3. `planning_with_progress`: `status = 'PLANNING' AND progress_pct > 0`
+  4. `active_without_end_date`: `status IN ('PLANNING', 'IN_PROGRESS', 'PAUSED') AND end_date IS NULL`
+  5. `observation_blocker_detected`: detecção regex case-insensitive de bloqueio/pendência/atraso/falha em `observation` com filtro explícito de negação (`sem`/`nenhum(a)` + termo).
+- **Colunas:** `demand_id`, `external_item_code`, `project_name`, `area_code`, `area_name`, `owner_name`, `status`, `end_date`, `progress_pct`, `observation`, `completed_below_100_pct`, `completed_without_end_date`, `planning_with_progress`, `active_without_end_date`, `observation_blocker_detected`, `anomaly_count` (`0..5`), `has_anomaly`, `anomaly_summary` (`NULLIF(CONCAT_WS('; ', ...), '')` em PT-BR).
 
 ## 3. Contratos da API REST (`/api/v1`)
 
