@@ -24,6 +24,9 @@ docker compose exec -T backend python -m app.db.seed     # idempotent seed (5 ar
 docker compose exec -T backend ruff check .
 docker compose exec -T backend pytest -v
 docker compose exec -T backend pytest tests/unit/test_health.py::test_health_returns_503_when_database_is_down -v
+docker compose exec -T backend python -m app.ingestion.cli --help        # ingestion CLI usage (US-05)
+docker compose cp <arquivo.xlsx> backend:/tmp/download.xlsx             # copy the spreadsheet into the container (never commit .xlsx)
+docker compose exec -T backend python -m app.ingestion.cli --source file --path /tmp/download.xlsx   # idempotent ingestion + quarantine
 docker compose down                     # stop services
 ```
 
