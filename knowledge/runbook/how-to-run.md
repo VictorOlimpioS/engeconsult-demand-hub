@@ -52,3 +52,51 @@ git check-ignore -v .env .env.example
 - Reexecutar o mesmo arquivo é seguro: a 2ª execução retorna `rows_inserted=0`, `rows_updated=0` e todas as linhas como `rows_unchanged`.
 - Linhas rejeitadas ficam em `public.ingestion_errors` (`run_id`, `row_number`, `raw_payload` JSONB, `error_reason`).
 - Códigos de saída: `0` = `SUCCESS`/`PARTIAL`; `1` = `FAILED` ou erro fatal (falha de extração web, aba/coluna ausente, `areas` vazia, falha de banco); `2` = uso inválido, arquivo inexistente ou variáveis `PORTAL_*` ausentes.
+
+## 7. Autenticação JWT, CRUD de Demandas, Insights e Logs JSON (US-08 / US-09)
+
+### Variáveis de Ambiente `JWT_*`
+
+Defina no `.env` local (nunca commitar valores reais):
+
+- `JWT_SECRET_KEY`: segredo HMAC obrigatório para assinatura e validação de tokens JWT (mínimo recomendado de 32 bytes aleatórios; sem valor default no código).
+- `JWT_ALGORITHM`: algoritmo de assinatura JWT (padrão `HS256`).
+- `JWT_EXPIRE_MINUTES`: tempo de expiração do token de acesso em minutos (padrão `60`).
+
+### Verificação Manual de Auth/RBAC, Demandas e Insights
+
+Com os serviços ativos (`docker compose up --build -d`), migrations aplicadas e seed executado:
+
+```bash
+# 1. Login (substitua pelos valores configurados no seu .env; nunca registre senhas ou tokens em logs/commits)
+curl -s -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -H "X-Request-ID: smoke-login-01" \
+  -d '{"username":"<SEED_ADMIN_USER>","password":"<SEED_ADMIN_PASSWORD>"}'
+
+# 2. Verificar identidade autenticada (espera 200 sem password_hash) e proteção 401 sem token
+curl -s -i http://localhost:8000/api/v1/auth/me -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -i http://localhost:8000/api/v1/demands
+
+# 3. Listar demandas com paginação/filtros e consultar os 4 endpoints analíticos (admin e viewer)
+curl -s "http://localhost:8000/api/v1/demands?page=1&page_size=20&sort_by=priority_score&sort_order=desc" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s "http://localhost:8000/api/v1/insights/priority?only_active=true" -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s "http://localhost:8000/api/v1/insights/workload?only_conflicts=true" -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s "http://localhost:8000/api/v1/insights/schedule-risk" -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s "http://localhost:8000/api/v1/insights/anomalies?only_anomalies=true" -H "Authorization: Bearer <ACCESS_TOKEN>"
+
+# 4. Criar demanda como admin (201 Created); com token de viewer deve retornar 403 FORBIDDEN
+curl -s -i -X POST http://localhost:8000/api/v1/demands \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"project_name":"Projeto Smoke","objective":"Validacao operacional","area_code":"TI","requester_name":"Solicitante Teste","owner_name":"Responsavel Teste","status":"PLANNING","impact":"HIGH","urgency":"HIGH","effort":"LOW","requires_exclusive_dedication":false,"estimated_days":10,"start_date":"2026-01-10","progress_pct":"0.00"}'
+```
+
+### Verificação de Logs JSON Estruturados e Checagens Automatizadas
+
+- Inspecionar logs HTTP em JSON (`stderr` do container `backend`): `docker compose logs --tail=20 backend` — confirmar 1 linha JSON válida por requisição (`event: "http_request"`, `request_id`, `method`, `path`, `status_code`, `duration_ms`, `user_id`, `user_role`) e ausência de senhas, tokens JWT, headers `Authorization`/`Cookie` ou query strings.
+- Suite completa de verificação no container `backend`:
+  - `docker compose exec -T backend ruff check .`
+  - `docker compose exec -T backend pytest -v`
+  - `docker compose exec -T backend alembic check`

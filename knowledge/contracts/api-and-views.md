@@ -115,14 +115,24 @@ Premissas transversais de negócio e segurança:
   - `get_current_user`: valida o Bearer JWT (algoritmo `HS256`, assinatura, expiração e claim `sub` como UUID) e recarrega o usuário ativo (`is_active = TRUE`) no PostgreSQL.
   - `require_roles(*allowed_roles)`: exige `get_current_user` e valida `user.role` persistido no PostgreSQL (rebaixamento pós-emissão tem efeito imediato, retornando `403 Forbidden` com `code: "FORBIDDEN"`).
 
-### 3.3 Demandas e Insights (previstos na US-09)
+### 3.3 Demandas e Insights (US-09)
 
-- **Demandas:** `GET /api/v1/demands` (paginação + filtros por área, status, responsável e busca), `GET /api/v1/demands/{id}`, `POST`, `PUT`/`PATCH`, `DELETE` (mutações restritas a `admin`; `viewer` recebe `403`).
-- **Insights:** `GET /api/v1/insights/priority`, `/workload`, `/schedule-risk`, `/anomalies` (leitura das 4 VIEWs para `admin` e `viewer`).
+- **Demandas (`/api/v1/demands`)** — todas as rotas exigem `Authorization: Bearer <jwt>`; mutações exigem `role = "admin"` (`viewer` recebe `403 FORBIDDEN`):
+  - `GET /api/v1/demands` (`admin` e `viewer`): paginação (`page >= 1`, padrão `1`; `page_size` `1..100`, padrão `20`), filtros (`area_code`, `status`, `owner`, `search`) e ordenação (`sort_by` em `priority_score`, `created_at`, `start_date`, `project_name`, `progress_pct`, `estimated_days`, padrão `priority_score`; `sort_order` em `asc` | `desc`, padrão `desc`). Resposta `200 OK` (`DemandListResponse`): `{"items": [...], "total": int, "page": int, "page_size": int, "total_pages": int}`.
+  - `GET /api/v1/demands/{demand_id}` (`admin` e `viewer`): retorna `DemandResponse` (`200 OK`) ou `404 DEMAND_NOT_FOUND`.
+  - `POST /api/v1/demands` (`admin`): cria demanda (`201 Created`), calcula `priority_score` no servidor, grava `created_by` e `updated_by` a partir do JWT autenticado (ignorando campos de auditoria/score enviados pelo cliente), valida `end_date >= start_date` e resolve/cria registros em `public.people` para `requester_name` e `owner_name`. Retorna `409 DEMAND_CONFLICT` em duplicidade de `external_item_code`.
+  - `PUT /api/v1/demands/{demand_id}` (`admin`): substituição completa (`200 OK`), recalcula `priority_score`, preserva `created_at`/`created_by` e atualiza `updated_by`/`updated_at`; retorna `404 DEMAND_NOT_FOUND` ou `409 DEMAND_CONFLICT`.
+  - `PATCH /api/v1/demands/{demand_id}` (`admin`): atualização parcial (`200 OK`), rejeita `null` em campos obrigatórios (`422 VALIDATION_ERROR`), valida `end_date >= start_date` sobre o estado resultante, recalcula `priority_score`, preserva `created_at`/`created_by` e atualiza `updated_by`/`updated_at`.
+  - `DELETE /api/v1/demands/{demand_id}` (`admin`): remove demanda (`204 No Content`) ou retorna `404 DEMAND_NOT_FOUND`.
+- **Insights (`/api/v1/insights/*`)** — leitura para `admin` e `viewer` sobre as 4 VIEWs do schema `analytics` (nunca expõem colunas de `public.users`), respondendo `200 OK` no envelope `{"items": [...], "total": int}`:
+  - `GET /api/v1/insights/priority`: filtros `only_active` (`bool`), `area_code`, `priority_band`.
+  - `GET /api/v1/insights/workload`: filtros `only_conflicts` (`bool`), `area_code`.
+  - `GET /api/v1/insights/schedule-risk`: filtros `risk_status` (`CONCLUIDA`, `CANCELADA`, `SEM_DATA_FINAL`, `ATRASADA`, `VENCE_EM_7_DIAS`, `NO_PRAZO`), `area_code`.
+  - `GET /api/v1/insights/anomalies`: filtros `only_anomalies` (`bool`), `area_code`.
 
 ### 3.4 Contrato Padrão de Erro
 
-Todas as respostas de erro HTTP (`HTTPException` / `StarletteHTTPException`) e validação (`RequestValidationError`) retornam JSON no formato:
+Todas as respostas de erro HTTP (`HTTPException` / `StarletteHTTPException`), validação (`RequestValidationError`) e falhas internas não tratadas (`Exception` -> `500 Internal Server Error`) retornam JSON no formato:
 
 ```json
 {
@@ -133,7 +143,19 @@ Todas as respostas de erro HTTP (`HTTPException` / `StarletteHTTPException`) e v
 }
 ```
 
-- **Header `X-Request-ID`:** quando enviado na requisição em formato válido (`^[A-Za-z0-9._:-]{1,128}$`), é reutilizado em `request_id` e devolvido no header de resposta `X-Request-ID`; caso contrário, gera-se um UUID v4.
+- **Header `X-Request-ID`:** resolvido pelo middleware global no início da requisição (`^[A-Za-z0-9._:-]{1,128}$`; entradas vazias, fora do padrão ou com mais de 128 caracteres recebem fallback UUID v4), reutilizado em `request.state.request_id` pelos handlers e garantido no header `X-Request-ID` de todas as respostas (`2xx`, `4xx`, `5xx`).
 - **Preservação de headers:** headers específicos da exceção (como `WWW-Authenticate: Bearer` em `401`) são preservados na resposta.
-- **Mapeamento padrão de `code`:** `401 -> UNAUTHORIZED` (ou `INVALID_CREDENTIALS` no login), `403 -> FORBIDDEN`, `404 -> NOT_FOUND`, `422 -> VALIDATION_ERROR`, fallback `HTTP_ERROR`.
+- **Mapeamento padrão de `code`:** `401 -> UNAUTHORIZED` (ou `INVALID_CREDENTIALS` no login), `403 -> FORBIDDEN`, `404 -> NOT_FOUND` (ou `DEMAND_NOT_FOUND` em demandas), `409 -> DEMAND_CONFLICT`, `422 -> VALIDATION_ERROR`, `500 -> INTERNAL_SERVER_ERROR`, fallback `HTTP_ERROR`.
+- **Handler global `500`:** retorna status `500`, `code: "INTERNAL_SERVER_ERROR"`, `message: "Erro interno no servidor."`, `details: null`, `request_id` e header `X-Request-ID`, sem vazar stack trace, mensagem crua da exceção ou SQL.
 - **Segurança:** respostas `422` incluem em `details` apenas `loc`, `msg` e `type` (removendo `input` e `ctx`); nenhuma resposta expõe stack traces, SQL bruto, segredos ou senhas.
+
+### 3.5 Observabilidade e Logs JSON Estruturados (LGPD)
+
+- **Middleware global (`app/main.py`) + logging (`app/core/logging.py`):**
+  - `configure_logging()` (idempotente) configura o logger `app.http` e o logger raiz com `JsonLogFormatter` em `stderr`, emitindo exatamente 1 linha JSON válida por evento, sem emojis.
+  - Cada requisição HTTP emite exatamente 1 evento `event="http_request"` contendo: `timestamp` (UTC ISO-8601), `level`, `logger`, `event`, `request_id`, `method`, `path`, `status_code`, `duration_ms`, `user_id` (`str | None`) e `user_role` (`str | None`).
+  - `get_current_user` grava `request.state.user_id` e `request.state.user_role` somente após autenticação válida (nunca grava `username`, e-mail, token ou senha).
+  - Em falhas `500`, o handler global registra um evento estruturado `event="unhandled_exception"` (`level="ERROR"`, `request_id`, `method`, `path`, `exception_type`, `user_id`, `user_role`) sem expor payload, segredos, stack trace ou mensagem crua.
+- **Política LGPD e redação:**
+  - `redact_sensitive_data()` mascara recursivamente (case-insensitive) as chaves `authorization`, `password`, `password_hash`, `token`, `access_token`, `secret`, `jwt_secret_key`, `cookie`, `set-cookie` e `x-api-key` com `"[REDACTED]"`.
+  - O middleware nunca registra headers (`Authorization`, `Cookie`), query strings, corpo da requisição, senhas, tokens JWT ou PII.
