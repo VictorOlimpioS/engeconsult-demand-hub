@@ -18,13 +18,16 @@ git check-ignore -v .env .env.example   # verify secret ignore rules
 git status                              # verify clean working tree
 docker compose up --build -d            # start db + backend (US-03)
 curl http://localhost:8000/health       # expect 200 {"status": "ok", "database": "connected"}
+docker compose exec -T backend alembic upgrade head      # apply migrations (US-04)
+docker compose exec -T backend alembic downgrade base     # revert all migrations
+docker compose exec -T backend python -m app.db.seed     # idempotent seed (5 areas, admin, viewer)
 docker compose exec -T backend ruff check .
 docker compose exec -T backend pytest -v
 docker compose exec -T backend pytest tests/unit/test_health.py::test_health_returns_503_when_database_is_down -v
 docker compose down                     # stop services
 ```
 
-Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional shortcuts for environments with GNU Make installed; on Windows PowerShell, invoke `docker compose` directly. Backend `alembic` and frontend (`eslint`, `tsc --noEmit`, `npm run build`) commands will be added here as soon as US-03 and US-10 land. Never invent or assume unconfigured commands.
+Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional shortcuts for environments with GNU Make installed; on Windows PowerShell, invoke `docker compose` directly. Frontend (`eslint`, `tsc --noEmit`, `npm run build`) commands will be added here as soon as US-10 lands. Never invent or assume unconfigured commands.
 
 ## Project map
 
