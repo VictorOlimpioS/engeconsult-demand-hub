@@ -16,9 +16,15 @@ Only verified commands currently available in this environment (Windows PowerShe
 ```bash
 git check-ignore -v .env .env.example   # verify secret ignore rules
 git status                              # verify clean working tree
+docker compose up --build -d            # start db + backend (US-03)
+curl http://localhost:8000/health       # expect 200 {"status": "ok", "database": "connected"}
+docker compose exec -T backend ruff check .
+docker compose exec -T backend pytest -v
+docker compose exec -T backend pytest tests/unit/test_health.py::test_health_returns_503_when_database_is_down -v
+docker compose down                     # stop services
 ```
 
-Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional shortcuts for environments with GNU Make installed; on Windows PowerShell, invoke `docker compose` directly. Backend (`ruff`, `pytest`, `alembic`) and frontend (`eslint`, `tsc --noEmit`, `npm run build`) commands will be added here as soon as US-03 and US-10 land. Never invent or assume unconfigured commands.
+Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional shortcuts for environments with GNU Make installed; on Windows PowerShell, invoke `docker compose` directly. Backend `alembic` and frontend (`eslint`, `tsc --noEmit`, `npm run build`) commands will be added here as soon as US-03 and US-10 land. Never invent or assume unconfigured commands.
 
 ## Project map
 
