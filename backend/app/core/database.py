@@ -1,17 +1,30 @@
 import logging
+from collections.abc import Generator
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
+SessionLocal = sessionmaker(autocommit=False, autoflush=False)
+
 
 @lru_cache
 def get_engine() -> Engine:
     return create_engine(get_settings().database_url, pool_pre_ping=True)
+
+
+def get_db() -> Generator[Session, None, None]:
+    """Yield a SQLAlchemy session bound to the shared engine and always close it."""
+    db = SessionLocal(bind=get_engine())
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def check_database_connection() -> bool:
