@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes import auth as auth_routes
 from app.api.routes import demands as demands_routes
+from app.api.routes import insights as insights_routes
 from app.core.database import check_database_connection
 
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -22,6 +23,7 @@ _HTTP_STATUS_CODES: dict[int, str] = {
 app = FastAPI(title="Engeconsult Demand Hub")
 app.include_router(auth_routes.router)
 app.include_router(demands_routes.router)
+app.include_router(insights_routes.router)
 
 
 def _resolve_request_id(request: Request) -> str:
