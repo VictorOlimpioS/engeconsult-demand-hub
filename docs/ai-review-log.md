@@ -19,6 +19,8 @@ Sempre que uma sugestão de IA apresentar problemas de segurança, SQL, tipagem,
 - **Problema identificado:** Os testes davam falsa sensação de cobertura (o tratamento de erro real nunca rodava) e capturar `ValueError` mascarava erro de configuração/URL inválida como falha transitória de banco (`503`).
 - **Correção aplicada:** Restringi o tratamento em `backend/app/core/database.py` apenas a `SQLAlchemyError`, adicionei teste unitário exercitando `check_database_connection()` com falha real de engine e validei o `503` ao vivo parando o container `db`.
 
+---
+
 ## Registro #2 — US-04 (Prefixo duplicado em `CHECK` constraints, cobertura parcial e senhas sem `SecretStr`)
 
 - **Data:** 2026-12-23
