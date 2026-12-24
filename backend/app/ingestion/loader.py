@@ -273,13 +273,16 @@ def _mark_failed(session: Session, run_id: uuid.UUID, rows_read: int) -> None:
         logger.error("Could not mark ingestion run %s as FAILED", run_id)
 
 
-def ingest_file(session: Session, path: Path) -> IngestionSummary:
+def ingest_file(
+    session: Session, path: Path, *, source_name: str | None = None
+) -> IngestionSummary:
     """Run the full idempotent ingestion of an `.xlsx` file and return the run summary."""
     data = path.read_bytes()
     file_hash = compute_file_hash(data)
+    effective_source = source_name or path.name
 
     run = IngestionRun(
-        source_name=path.name, file_hash=file_hash, status=STATUS_RUNNING, executed_by=None
+        source_name=effective_source, file_hash=file_hash, status=STATUS_RUNNING, executed_by=None
     )
     session.add(run)
     session.flush()
@@ -303,7 +306,7 @@ def ingest_file(session: Session, path: Path) -> IngestionSummary:
         raise IngestionFailedError(run_id, reason) from exc
 
     summary = IngestionSummary(
-        run_id=run_id, source_name=path.name, file_hash=file_hash, status=status, **counters
+        run_id=run_id, source_name=effective_source, file_hash=file_hash, status=status, **counters
     )
     logger.info(
         "Ingestion run %s finished: status=%s read=%s inserted=%s updated=%s "
