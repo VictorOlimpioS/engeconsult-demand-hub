@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     portal_max_retries: int = 3
     portal_backoff_base_seconds: float = 1.0
 
+    # JWT authentication settings (validated at token issue/decode time).
+    jwt_secret_key: SecretStr | None = None
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
+
 
 @lru_cache
 def get_settings() -> Settings:
