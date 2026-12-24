@@ -29,3 +29,11 @@ git check-ignore -v .env .env.example
 - Lint: `docker compose exec -T backend ruff check .`.
 - Testes: `docker compose exec -T backend pytest -v`.
 - Teste isolado: `docker compose exec -T backend pytest tests/unit/test_health.py::test_health_returns_503_when_database_is_down -v`.
+
+## 5. Modelos, Migrations e Seed (US-04)
+
+- Variáveis obrigatórias no `.env` para o seed: `SEED_ADMIN_USER`, `SEED_ADMIN_PASSWORD`, `SEED_VIEWER_USER`, `SEED_VIEWER_PASSWORD` (sem valores default no código).
+- Aplicar migrations: `docker compose exec -T backend alembic upgrade head`.
+- Reverter tudo: `docker compose exec -T backend alembic downgrade base`.
+- Seed idempotente (5 áreas canônicas, 1 admin, 1 viewer com Argon2id): `docker compose exec -T backend python -m app.db.seed` (pode ser executado várias vezes).
+- Os testes de integração (`tests/integration`) executam `alembic upgrade head` automaticamente antes de rodar.

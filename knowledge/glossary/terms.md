@@ -18,6 +18,7 @@
 - **`urgency`**: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`
 - **`effort`**: `LOW`, `MEDIUM`, `HIGH`, `VERY_HIGH`
 - **`role`**: `admin` (leitura e escrita), `viewer` (somente leitura)
+- **`ingestion_runs.status`**: `RUNNING`, `SUCCESS`, `PARTIAL`, `FAILED`
 
 ## 3. Entidades e Regras-Chave
 

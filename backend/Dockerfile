@@ -10,6 +10,9 @@ COPY pyproject.toml ./
 COPY app ./app
 RUN pip install ".[dev]"
 
+COPY alembic.ini ./
+COPY alembic ./alembic
+
 COPY tests ./tests
 
 EXPOSE 8000
