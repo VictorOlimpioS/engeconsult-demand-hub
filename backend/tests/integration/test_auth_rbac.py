@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 import pytest
@@ -16,6 +16,7 @@ from app.api.deps import get_current_user, require_roles
 from app.core.config import Settings, get_settings
 from app.core.database import get_db, get_engine
 from app.core.security import create_access_token, hash_password
+from app.main import app as main_app
 from app.models import User
 from app.schemas.auth import LoginRequest, UserResponse
 from app.services.auth import authenticate_user
@@ -277,3 +278,172 @@ def test_require_roles_enforces_database_role_and_rejects_empty_roles(
 
     demoted = client.get("/admin-only", headers={"Authorization": f"Bearer {admin_token}"})
     assert demoted.status_code == 403
+
+
+@pytest.fixture
+def api_client(db_session: Session, auth_settings: Settings) -> Iterator[TestClient]:
+    def _override_get_db() -> Iterator[Session]:
+        yield db_session
+
+    previous_overrides = dict(main_app.dependency_overrides)
+    main_app.dependency_overrides[get_db] = _override_get_db
+    main_app.dependency_overrides[get_settings] = lambda: auth_settings
+    try:
+        with TestClient(main_app) as client:
+            yield client
+    finally:
+        main_app.dependency_overrides.clear()
+        main_app.dependency_overrides.update(previous_overrides)
+
+
+def test_login_route_returns_bearer_token_for_admin_and_viewer(
+    api_client: TestClient, db_session: Session
+) -> None:
+    admin = _create_user(db_session, role="admin", password="admin-login-secret")
+    viewer = _create_user(db_session, role="viewer", password="viewer-login-secret")
+
+    for user, password in ((admin, "admin-login-secret"), (viewer, "viewer-login-secret")):
+        login_response = api_client.post(
+            "/api/v1/auth/login",
+            json={"username": user.username, "password": password},
+        )
+        assert login_response.status_code == 200
+        token_body = login_response.json()
+        assert token_body["token_type"] == "bearer"
+        assert token_body["expires_in"] == 3600
+        assert isinstance(token_body["access_token"], str)
+        assert token_body["access_token"]
+
+        me_response = api_client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {token_body['access_token']}"},
+        )
+        assert me_response.status_code == 200
+        me_body = me_response.json()
+        assert me_body["id"] == str(user.id)
+        assert me_body["username"] == user.username
+        assert me_body["role"] == user.role
+        assert "password_hash" not in me_body
+
+
+def test_login_route_returns_identical_401_for_invalid_credentials(
+    api_client: TestClient, db_session: Session
+) -> None:
+    active_user = _create_user(db_session, role="viewer", password="correct-password")
+    inactive_user = _create_user(
+        db_session, role="admin", password="correct-password", is_active=False
+    )
+    request_id = "req-login-401-uniform"
+
+    attempts = (
+        {"username": f"missing_{uuid4().hex}", "password": "any-password"},
+        {"username": active_user.username, "password": "wrong-password"},
+        {"username": inactive_user.username, "password": "correct-password"},
+    )
+
+    bodies = []
+    for payload in attempts:
+        response = api_client.post(
+            "/api/v1/auth/login",
+            json=payload,
+            headers={"X-Request-ID": request_id},
+        )
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+        assert response.headers["x-request-id"] == request_id
+        body = response.json()
+        assert body == {
+            "code": "INVALID_CREDENTIALS",
+            "message": "Credenciais invalidas.",
+            "details": None,
+            "request_id": request_id,
+        }
+        bodies.append(body)
+
+    assert bodies[0] == bodies[1] == bodies[2]
+
+    # Blank or unsafe X-Request-ID must fall back to a generated UUID v4.
+    fallback_response = api_client.post(
+        "/api/v1/auth/login",
+        json={"username": active_user.username, "password": "wrong-password"},
+        headers={"X-Request-ID": "   "},
+    )
+    assert fallback_response.status_code == 401
+    fallback_body = fallback_response.json()
+    assert fallback_response.headers["x-request-id"] == fallback_body["request_id"]
+    assert UUID(fallback_body["request_id"]).version == 4
+
+
+def test_login_route_422_never_echoes_password_in_response_body(
+    api_client: TestClient,
+) -> None:
+    sentinel_password = "S3nha-Sentinela-Nunca-Vazar-987654!"
+    malformed_payloads = (
+        {"password": sentinel_password},
+        {"username": 12345, "password": sentinel_password},
+        {"username": "valid_user", "password": ""},
+    )
+
+    for payload in malformed_payloads:
+        response = api_client.post("/api/v1/auth/login", json=payload)
+
+        assert response.status_code == 422
+        assert sentinel_password not in response.text
+        body = response.json()
+        assert set(body.keys()) == {"code", "message", "details", "request_id"}
+        assert body["code"] == "VALIDATION_ERROR"
+        assert response.headers["x-request-id"] == body["request_id"]
+        assert UUID(body["request_id"]).version == 4
+        assert isinstance(body["details"], list)
+        assert len(body["details"]) >= 1
+        for item in body["details"]:
+            assert set(item.keys()) == {"loc", "msg", "type"}
+
+
+def test_auth_me_route_returns_user_response_and_standard_401_contract(
+    api_client: TestClient, db_session: Session, auth_settings: Settings
+) -> None:
+    user = _create_user(db_session, role="admin", password="me-endpoint-password")
+    token, _ = create_access_token(user_id=user.id, role=user.role, settings=auth_settings)
+
+    ok_response = api_client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert ok_response.status_code == 200
+    ok_body = ok_response.json()
+    assert set(ok_body.keys()) == {"id", "username", "role", "is_active", "created_at"}
+    assert "password_hash" not in ok_body
+    assert ok_body["id"] == str(user.id)
+    assert ok_body["username"] == user.username
+    assert ok_body["role"] == "admin"
+    assert ok_body["is_active"] is True
+
+    now = datetime.now(UTC)
+    expired_token = jwt.encode(
+        {
+            "sub": str(user.id),
+            "role": user.role,
+            "iat": now - timedelta(minutes=10),
+            "exp": now - timedelta(seconds=1),
+        },
+        TEST_JWT_SECRET,
+        algorithm="HS256",
+    )
+
+    unauthorized_headers = (
+        {},
+        {"Authorization": "Bearer invalid.jwt.token"},
+        {"Authorization": f"Bearer {expired_token}"},
+    )
+    for headers in unauthorized_headers:
+        response = api_client.get("/api/v1/auth/me", headers=headers)
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+        body = response.json()
+        assert set(body.keys()) == {"code", "message", "details", "request_id"}
+        assert body["code"] == "UNAUTHORIZED"
+        assert isinstance(body["message"], str) and body["message"]
+        assert body["details"] is None
+        assert response.headers["x-request-id"] == body["request_id"]
+        assert UUID(body["request_id"]).version == 4

@@ -96,8 +96,44 @@ Premissas transversais de negócio e segurança:
 
 ## 3. Contratos da API REST (`/api/v1`)
 
-- **Saúde:** `GET /health` -> executa `SELECT 1` (`200 OK` ou `503 Service Unavailable`).
-- **Auth:** `POST /api/v1/auth/login` (retorna JWT), `GET /api/v1/auth/me` (nunca serializa `password_hash`).
+### 3.1 Saúde
+
+- `GET /health` -> executa `SELECT 1` (`200 OK` com `{"status": "ok", "database": "connected"}` ou `503 Service Unavailable` com `{"status": "degraded", "database": "disconnected"}`).
+
+### 3.2 Autenticação e RBAC (US-08)
+
+- **`POST /api/v1/auth/login`**:
+  - Request JSON (`LoginRequest`): `{"username": str (1..100), "password": str (1..256)}` (preserva espaços da senha).
+  - Resposta `200 OK` (`TokenResponse`): `{"access_token": "<jwt>", "token_type": "bearer", "expires_in": <segundos>}`.
+  - Erro `401 Unauthorized`: header `WWW-Authenticate: Bearer` e corpo padrão com `code: "INVALID_CREDENTIALS"` e `message: "Credenciais invalidas."` — resposta idêntica para usuário inexistente, senha incorreta ou conta inativa (equalização de tempo via Argon2id).
+  - Erro `422 Unprocessable Entity`: `code: "VALIDATION_ERROR"` sem ecoar `input` ou `ctx` (nunca expõe a senha enviada).
+- **`GET /api/v1/auth/me`**:
+  - Protegido por `Authorization: Bearer <jwt>` (`get_current_user`).
+  - Resposta `200 OK` (`UserResponse`): `id`, `username`, `role`, `is_active`, `created_at` — nunca serializa `password_hash`.
+  - Erro `401 Unauthorized`: header `WWW-Authenticate: Bearer` e corpo padrão com `code: "UNAUTHORIZED"` quando o header está ausente/malformado ou o token é inválido, expirado ou associado a conta inativa/removida.
+- **Dependências de autorização (`app/api/deps.py`)**:
+  - `get_current_user`: valida o Bearer JWT (algoritmo `HS256`, assinatura, expiração e claim `sub` como UUID) e recarrega o usuário ativo (`is_active = TRUE`) no PostgreSQL.
+  - `require_roles(*allowed_roles)`: exige `get_current_user` e valida `user.role` persistido no PostgreSQL (rebaixamento pós-emissão tem efeito imediato, retornando `403 Forbidden` com `code: "FORBIDDEN"`).
+
+### 3.3 Demandas e Insights (previstos na US-09)
+
 - **Demandas:** `GET /api/v1/demands` (paginação + filtros por área, status, responsável e busca), `GET /api/v1/demands/{id}`, `POST`, `PUT`/`PATCH`, `DELETE` (mutações restritas a `admin`; `viewer` recebe `403`).
 - **Insights:** `GET /api/v1/insights/priority`, `/workload`, `/schedule-risk`, `/anomalies` (leitura das 4 VIEWs para `admin` e `viewer`).
-- **Contrato padrão de erro:** `{ "code": "...", "message": "...", "details": ..., "request_id": "..." }` — sem stack traces ou SQL bruto.
+
+### 3.4 Contrato Padrão de Erro
+
+Todas as respostas de erro HTTP (`HTTPException` / `StarletteHTTPException`) e validação (`RequestValidationError`) retornam JSON no formato:
+
+```json
+{
+  "code": "STRING_CODE",
+  "message": "Mensagem segura em PT-BR",
+  "details": null,
+  "request_id": "uuid-ou-header-propagado"
+}
+```
+
+- **Header `X-Request-ID`:** quando enviado na requisição em formato válido (`^[A-Za-z0-9._:-]{1,128}$`), é reutilizado em `request_id` e devolvido no header de resposta `X-Request-ID`; caso contrário, gera-se um UUID v4.
+- **Preservação de headers:** headers específicos da exceção (como `WWW-Authenticate: Bearer` em `401`) são preservados na resposta.
+- **Mapeamento padrão de `code`:** `401 -> UNAUTHORIZED` (ou `INVALID_CREDENTIALS` no login), `403 -> FORBIDDEN`, `404 -> NOT_FOUND`, `422 -> VALIDATION_ERROR`, fallback `HTTP_ERROR`.
+- **Segurança:** respostas `422` incluem em `details` apenas `loc`, `msg` e `type` (removendo `input` e `ctx`); nenhuma resposta expõe stack traces, SQL bruto, segredos ou senhas.
