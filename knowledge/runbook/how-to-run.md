@@ -37,3 +37,14 @@ git check-ignore -v .env .env.example
 - Reverter tudo: `docker compose exec -T backend alembic downgrade base`.
 - Seed idempotente (5 áreas canônicas, 1 admin, 1 viewer com Argon2id): `docker compose exec -T backend python -m app.db.seed` (pode ser executado várias vezes).
 - Os testes de integração (`tests/integration`) executam `alembic upgrade head` automaticamente antes de rodar.
+
+## 6. Pipeline CLI de Ingestão (US-05)
+
+- Pré-requisitos: migrations aplicadas e seed executado (a ingestão exige as 5 áreas canônicas em `areas`).
+- A planilha nunca é versionada (`*.xlsx` está no `.gitignore` e é bloqueada pelo pre-commit). Copie-a para dentro do container: `docker compose cp <arquivo.xlsx> backend:/tmp/download.xlsx`.
+- Ajuda: `docker compose exec -T backend python -m app.ingestion.cli --help`.
+- Executar a ingestão: `docker compose exec -T backend python -m app.ingestion.cli --source file --path /tmp/download.xlsx`.
+- Saída (stdout, JSON): `run_id`, `source_name`, `file_hash`, `status`, `rows_read`, `rows_inserted`, `rows_updated`, `rows_unchanged`, `rows_rejected`. Logs vão para stderr.
+- Reexecutar o mesmo arquivo é seguro: a 2ª execução retorna `rows_inserted=0`, `rows_updated=0` e todas as linhas como `rows_unchanged`.
+- Linhas rejeitadas ficam em `public.ingestion_errors` (`run_id`, `row_number`, `raw_payload` JSONB, `error_reason`).
+- Códigos de saída: `0` = `SUCCESS`/`PARTIAL`; `1` = `FAILED` ou erro fatal (aba/coluna ausente, `areas` vazia, falha de banco); `2` = uso inválido ou arquivo inexistente; `3` = `--source web` (extração web prevista na US-06).

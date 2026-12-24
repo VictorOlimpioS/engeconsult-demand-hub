@@ -23,7 +23,7 @@
 ## 3. Entidades e Regras-Chave
 
 - **`people`:** tabela única para solicitantes (`requester_id`) e responsáveis (`owner_id`), evitando duplicação cadastral quando a mesma pessoa atua nos dois papéis.
-- **`priority_score`:** pontuação numérica determinística calculada no servidor a partir dos pesos de `impact`, `urgency` e `effort`, substituindo o valor `0` da planilha original.
+- **`priority_score`:** pontuação numérica determinística calculada no servidor a partir dos pesos de `impact`, `urgency` e `effort`, substituindo o valor `0` da planilha original. Fórmula oficial e pesos em `knowledge/contracts/api-and-views.md` (seção "Fórmula Oficial de `priority_score`").
 - **Quarentena (`ingestion_errors`):** tabela que guarda o JSON bruto e o motivo de rejeição de linhas inválidas sem interromper o restante da carga.
 
 ## 4. As 5 Anomalias Reais de Negócio Encontradas em `download.xlsx`
