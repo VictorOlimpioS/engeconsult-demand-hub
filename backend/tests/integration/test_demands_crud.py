@@ -769,3 +769,58 @@ def test_duplicate_external_item_code_returns_409_without_leaking_sql(
     assert check_first.json()["external_item_code"] == 9001
     assert check_second.status_code == 200
     assert check_second.json()["external_item_code"] == 9002
+
+
+def test_delete_in_progress_demand_returns_409_and_keeps_record_persisted(
+    api_client: TestClient, db_session: Session, auth_settings: Settings
+) -> None:
+    admin = _create_user(db_session, role="admin")
+    headers = _auth_headers(admin, auth_settings)
+
+    created = api_client.post(
+        "/api/v1/demands",
+        json=_sample_payload(
+            project_name="Integracao Critica em Execucao",
+            status="IN_PROGRESS",
+            external_item_code=9101,
+        ),
+        headers=headers,
+    )
+    assert created.status_code == 201
+    demand_id = created.json()["id"]
+
+    blocked_delete = api_client.delete(f"/api/v1/demands/{demand_id}", headers=headers)
+    assert blocked_delete.status_code == 409
+    body = blocked_delete.json()
+    assert set(body.keys()) == {"code", "message", "details", "request_id"}
+    assert body["code"] == "DEMAND_CONFLICT"
+    assert (
+        body["message"]
+        == "Demandas em andamento não podem ser excluídas. "
+        "Pause ou cancele a demanda antes de excluir."
+    )
+    assert body["details"] is None
+    assert UUID(body["request_id"]).version == 4
+
+    persisted = db_session.scalar(select(Demand).where(Demand.id == UUID(demand_id)))
+    assert persisted is not None
+    assert persisted.status == "IN_PROGRESS"
+
+    get_after_block = api_client.get(f"/api/v1/demands/{demand_id}", headers=headers)
+    assert get_after_block.status_code == 200
+    assert get_after_block.json()["id"] == demand_id
+    assert get_after_block.json()["status"] == "IN_PROGRESS"
+
+    # Pausing the demand unlocks deletion cleanly.
+    pause_response = api_client.patch(
+        f"/api/v1/demands/{demand_id}",
+        json={"status": "PAUSED"},
+        headers=headers,
+    )
+    assert pause_response.status_code == 200
+    assert pause_response.json()["status"] == "PAUSED"
+
+    allowed_delete = api_client.delete(f"/api/v1/demands/{demand_id}", headers=headers)
+    assert allowed_delete.status_code == 204
+    assert allowed_delete.content == b""
+    assert db_session.scalar(select(Demand).where(Demand.id == UUID(demand_id))) is None

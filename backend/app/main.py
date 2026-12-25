@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.api.routes import auth as auth_routes
 from app.api.routes import demands as demands_routes
 from app.api.routes import insights as insights_routes
+from app.api.routes import people as people_routes
 from app.core.database import check_database_connection
 from app.core.logging import configure_logging
 
@@ -108,6 +109,7 @@ app.add_middleware(RequestContextLoggingMiddleware)
 app.include_router(auth_routes.router)
 app.include_router(demands_routes.router)
 app.include_router(insights_routes.router)
+app.include_router(people_routes.router)
 
 
 @app.exception_handler(StarletteHTTPException)

@@ -448,9 +448,18 @@ def patch_demand(
 
 
 def delete_demand(db: Session, demand_id: UUID) -> None:
-    """Delete a demand by id or raise DemandNotFoundError."""
+    """Delete a demand by id, blocking deletion of in-progress demands."""
     demand = db.scalar(select(Demand).where(Demand.id == demand_id))
     if demand is None:
         raise DemandNotFoundError()
+    if demand.status == "IN_PROGRESS":
+        raise DemandServiceError(
+            status_code=409,
+            code="DEMAND_CONFLICT",
+            message=(
+                "Demandas em andamento não podem ser excluídas. "
+                "Pause ou cancele a demanda antes de excluir."
+            ),
+        )
     db.delete(demand)
     db.commit()

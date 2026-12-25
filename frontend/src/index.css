@@ -98,4 +98,27 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  input[type="date"] {
+    color-scheme: light;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    margin-left: auto;
+    padding: 0.125rem;
+    cursor: pointer;
+    border-radius: 0.25rem;
+    opacity: 0.85;
+    filter: invert(20%) sepia(28%) saturate(1350%) hue-rotate(157deg)
+      brightness(92%) contrast(96%);
+    transition: opacity 150ms ease;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
 }
