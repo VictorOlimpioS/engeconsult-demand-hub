@@ -19,7 +19,8 @@ def _database_url() -> str:
 
 
 def _include_name(name: str | None, type_: str, parent_names: dict[str, str | None]) -> bool:
-    # Only the operational schema is managed here (analytics VIEWs arrive in a later story).
+    # Autogenerate tracks only the operational public schema; the 4 analytics
+    # VIEWs are versioned via explicit SQL in 002_analytics_views.py.
     if type_ == "schema":
         return name == "public"
     return True
