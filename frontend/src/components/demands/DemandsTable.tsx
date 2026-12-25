@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   ArrowDown,
@@ -7,7 +9,7 @@ import {
   ChevronRight,
   Eye,
   Inbox,
-  Loader2,
+  MoreHorizontal,
   Pencil,
   RefreshCw,
   Trash2,
@@ -71,6 +73,7 @@ interface SortableColumnHeaderProps {
   activeSortBy: DemandSortBy;
   activeSortOrder: SortOrder;
   align?: "left" | "right";
+  className?: string;
   onSortChange: (column: DemandSortBy) => void;
 }
 
@@ -80,6 +83,7 @@ function SortableColumnHeader({
   activeSortBy,
   activeSortOrder,
   align = "left",
+  className,
   onSortChange,
 }: SortableColumnHeaderProps) {
   const isActive = activeSortBy === column;
@@ -92,7 +96,11 @@ function SortableColumnHeader({
   return (
     <TableHead
       aria-sort={ariaSort}
-      className={align === "right" ? "text-right" : undefined}
+      className={cn(
+        "px-4",
+        align === "right" && "text-right",
+        className,
+      )}
     >
       <button
         type="button"
@@ -122,6 +130,40 @@ function SortableColumnHeader({
 }
 
 const SKELETON_ROW_INDICES = [0, 1, 2, 3, 4, 5, 6] as const;
+const ACTION_MENU_WIDTH = 208;
+const ACTION_MENU_ESTIMATED_HEIGHT = 176;
+const VIEWPORT_MARGIN = 8;
+
+interface OpenActionMenu {
+  demandId: string;
+  triggerRect: DOMRect;
+  triggerEl: HTMLButtonElement;
+}
+
+function computeActionMenuStyle(triggerRect: DOMRect): CSSProperties {
+  const left = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(
+      triggerRect.right - ACTION_MENU_WIDTH,
+      window.innerWidth - ACTION_MENU_WIDTH - VIEWPORT_MARGIN,
+    ),
+  );
+  const spaceBelow = window.innerHeight - triggerRect.bottom;
+  const openUpward =
+    spaceBelow < ACTION_MENU_ESTIMATED_HEIGHT && triggerRect.top > spaceBelow;
+
+  if (openUpward) {
+    return {
+      left,
+      bottom: window.innerHeight - triggerRect.top + 6,
+    };
+  }
+
+  return {
+    left,
+    top: triggerRect.bottom + 6,
+  };
+}
 
 export function DemandsTable({
   items,
@@ -149,6 +191,75 @@ export function DemandsTable({
   const showDeleteAction = canWrite === true && onDelete !== undefined;
   const isUpdating = isFetching && !isPending;
   const safeTotalPages = Math.max(totalPages, 1);
+
+  const [openMenu, setOpenMenu] = useState<OpenActionMenu | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const activeMenuDemand = openMenu
+    ? (items.find((item) => item.id === openMenu.demandId) ?? null)
+    : null;
+
+  useEffect(() => {
+    if (!openMenu || !activeMenuDemand) {
+      return;
+    }
+
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (
+        menuRef.current?.contains(target) ||
+        openMenu.triggerEl.contains(target)
+      ) {
+        return;
+      }
+      setOpenMenu(null);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        openMenu.triggerEl.focus();
+      }
+    };
+
+    const handleViewportChange = () => {
+      setOpenMenu(null);
+    };
+
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleViewportChange, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("resize", handleViewportChange);
+
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleViewportChange, true);
+      window.removeEventListener("resize", handleViewportChange);
+    };
+  }, [openMenu, activeMenuDemand]);
+
+  const handleToggleMenu = (
+    demand: DemandResponse,
+    triggerEl: HTMLButtonElement,
+  ) => {
+    if (openMenu?.demandId === demand.id) {
+      setOpenMenu(null);
+      return;
+    }
+
+    setOpenMenu({
+      demandId: demand.id,
+      triggerRect: triggerEl.getBoundingClientRect(),
+      triggerEl,
+    });
+  };
 
   if (isError) {
     return (
@@ -189,17 +300,6 @@ export function DemandsTable({
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
-      {isUpdating ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center justify-end gap-2 border-b border-border bg-accent/50 px-4 py-1.5 text-xs font-medium text-accent-foreground"
-        >
-          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-          Atualizando resultados...
-        </div>
-      ) : null}
-
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -210,15 +310,16 @@ export function DemandsTable({
               activeSortOrder={sortOrder}
               onSortChange={onSortChange}
             />
-            <TableHead>Área</TableHead>
-            <TableHead>Responsável</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead className="px-4">Área</TableHead>
+            <TableHead className="px-4">Responsável</TableHead>
+            <TableHead className="px-4">Status</TableHead>
             <SortableColumnHeader
               label="Prioridade"
               column="priority_score"
               activeSortBy={sortBy}
               activeSortOrder={sortOrder}
               align="right"
+              className="pr-6"
               onSortChange={onSortChange}
             />
             <SortableColumnHeader
@@ -226,6 +327,7 @@ export function DemandsTable({
               column="progress_pct"
               activeSortBy={sortBy}
               activeSortOrder={sortOrder}
+              className="pl-6"
               onSortChange={onSortChange}
             />
             <SortableColumnHeader
@@ -235,7 +337,7 @@ export function DemandsTable({
               activeSortOrder={sortOrder}
               onSortChange={onSortChange}
             />
-            <TableHead className="text-right">Ações</TableHead>
+            <TableHead className="w-px px-4 text-right">Ações</TableHead>
           </TableRow>
         </TableHeader>
 
@@ -248,38 +350,38 @@ export function DemandsTable({
           {isPending ? (
             SKELETON_ROW_INDICES.map((index) => (
               <TableRow key={index} className="hover:bg-transparent">
-                <TableCell>
+                <TableCell className="px-4">
                   <div className="space-y-1.5">
                     <Skeleton className="h-4 w-44" />
                     <Skeleton className="h-3 w-20" />
                   </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-4">
                   <Skeleton className="h-5 w-24 rounded-md" />
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-4">
                   <Skeleton className="h-4 w-28" />
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-4">
                   <Skeleton className="h-5 w-24 rounded-md" />
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="px-4 pr-6 text-right">
                   <Skeleton className="ml-auto h-4 w-12" />
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-4 pl-6">
                   <div className="space-y-1.5">
                     <Skeleton className="h-3.5 w-10" />
                     <Skeleton className="h-1.5 w-20 rounded-full" />
                   </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-4">
                   <div className="space-y-1.5">
                     <Skeleton className="h-4 w-12" />
                     <Skeleton className="h-3 w-20" />
                   </div>
                 </TableCell>
-                <TableCell className="text-right">
-                  <Skeleton className="ml-auto h-8 w-24 rounded-md" />
+                <TableCell className="w-px px-4 text-right">
+                  <Skeleton className="ml-auto h-8 w-8 rounded-md" />
                 </TableCell>
               </TableRow>
             ))
@@ -318,14 +420,19 @@ export function DemandsTable({
           ) : (
             items.map((demand) => {
               const clampedProgress = clampProgressPct(demand.progress_pct);
+              const isMenuOpen = activeMenuDemand?.id === demand.id;
 
               return (
                 <TableRow key={demand.id}>
-                  <TableCell className="min-w-56 max-w-xs">
+                  <TableCell className="min-w-60 px-4">
                     <div className="space-y-1">
-                      <p className="font-medium leading-snug text-foreground">
+                      <button
+                        type="button"
+                        onClick={() => onViewDetails(demand)}
+                        className="cursor-pointer text-left font-medium leading-snug text-foreground underline-offset-4 transition-colors hover:text-[#0F3D4C] hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         {demand.project_name}
-                      </p>
+                      </button>
                       {demand.external_item_code !== null ||
                       demand.requires_exclusive_dedication ? (
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -344,27 +451,27 @@ export function DemandsTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap px-4">
                     <Badge variant="outline">
                       {AREA_LABELS[demand.area_code]}
                     </Badge>
                   </TableCell>
 
-                  <TableCell className="min-w-36 whitespace-nowrap text-foreground">
+                  <TableCell className="min-w-36 whitespace-nowrap px-4 text-foreground">
                     {demand.owner_name}
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap px-4">
                     <Badge variant={STATUS_BADGE_VARIANT[demand.status]}>
                       {STATUS_LABELS[demand.status]}
                     </Badge>
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap text-right font-semibold text-foreground tabular-nums">
+                  <TableCell className="whitespace-nowrap px-4 pr-6 text-right font-semibold text-foreground tabular-nums">
                     {formatPriorityScore(demand.priority_score)}
                   </TableCell>
 
-                  <TableCell className="min-w-28 whitespace-nowrap">
+                  <TableCell className="min-w-32 whitespace-nowrap px-4 pl-6">
                     <div className="space-y-1.5">
                       <span className="block text-xs font-medium text-foreground tabular-nums">
                         {formatProgressPct(demand.progress_pct)}
@@ -381,7 +488,7 @@ export function DemandsTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap px-4">
                     <div className="space-y-0.5 tabular-nums">
                       <span className="block text-sm font-medium text-foreground">
                         {demand.estimated_days} d
@@ -394,8 +501,23 @@ export function DemandsTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap text-right">
-                    <div className="inline-flex items-center justify-end gap-1.5">
+                  <TableCell className="w-px whitespace-nowrap px-4 text-right">
+                    {canWrite ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Ações da demanda"
+                        aria-haspopup="menu"
+                        aria-expanded={isMenuOpen}
+                        onClick={(event) =>
+                          handleToggleMenu(demand, event.currentTarget)
+                        }
+                        className="size-8 px-0 text-muted-foreground hover:bg-accent hover:text-[#0F3D4C]"
+                      >
+                        <MoreHorizontal className="size-4" aria-hidden="true" />
+                      </Button>
+                    ) : (
                       <Button
                         type="button"
                         variant="outline"
@@ -405,34 +527,7 @@ export function DemandsTable({
                         <Eye className="size-3.5" aria-hidden="true" />
                         Ver detalhes
                       </Button>
-
-                      {showEditAction ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onEdit(demand)}
-                          aria-label={`Editar ${demand.project_name}`}
-                        >
-                          <Pencil className="size-3.5" aria-hidden="true" />
-                          Editar
-                        </Button>
-                      ) : null}
-
-                      {showDeleteAction ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onDelete(demand)}
-                          aria-label={`Excluir ${demand.project_name}`}
-                          className="text-destructive hover:bg-destructive-subtle hover:text-destructive"
-                        >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                          Excluir
-                        </Button>
-                      ) : null}
-                    </div>
+                    )}
                   </TableCell>
                 </TableRow>
               );
@@ -440,6 +535,88 @@ export function DemandsTable({
           )}
         </TableBody>
       </Table>
+
+      {canWrite && openMenu && activeMenuDemand && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label={`Ações para ${activeMenuDemand.project_name}`}
+              style={computeActionMenuStyle(openMenu.triggerRect)}
+              className="fixed z-50 w-52 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onViewDetails(activeMenuDemand);
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent hover:text-[#0F3D4C] focus-visible:bg-accent focus-visible:outline-none"
+              >
+                <Eye className="size-4 shrink-0 text-[#0F3D4C]" aria-hidden="true" />
+                <span>Ver detalhes</span>
+              </button>
+
+              {showEditAction ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onEdit(activeMenuDemand);
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent hover:text-[#0F3D4C] focus-visible:bg-accent focus-visible:outline-none"
+                >
+                  <Pencil className="size-4 shrink-0 text-[#0F3D4C]" aria-hidden="true" />
+                  <span>Editar</span>
+                </button>
+              ) : null}
+
+              {showDeleteAction ? (
+                <>
+                  <div
+                    role="separator"
+                    className="my-1 border-t border-border"
+                  />
+                  {activeMenuDemand.status === "IN_PROGRESS" ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled
+                      className="flex w-full cursor-not-allowed items-start gap-2 rounded-sm px-2.5 py-2 text-left text-sm text-muted-foreground opacity-65"
+                    >
+                      <Trash2
+                        className="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="leading-tight">
+                        <span className="block font-medium">Excluir</span>
+                        <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+                          Pause ou cancele antes
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onDelete(activeMenuDemand);
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-left text-sm text-destructive transition-colors hover:bg-destructive-subtle focus-visible:bg-destructive-subtle focus-visible:outline-none"
+                    >
+                      <Trash2 className="size-4 shrink-0" aria-hidden="true" />
+                      <span>Excluir</span>
+                    </button>
+                  )}
+                </>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
 
       {!isPending && total > 0 ? (
         <div className="flex flex-col gap-3 border-t border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">

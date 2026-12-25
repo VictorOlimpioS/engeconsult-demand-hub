@@ -40,6 +40,22 @@ export interface DemandFormDialogProps {
   onSuccess: (savedDemand: DemandResponse, mode: DemandFormMode) => void;
 }
 
+function getTodayLocalIsoDate(): string {
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 font-semibold text-rose-600" aria-hidden="true">
+      *
+    </span>
+  );
+}
+
 function buildInitialValues(
   demand: DemandResponse | null,
 ): DefaultValues<DemandFormValues> {
@@ -56,7 +72,7 @@ function buildInitialValues(
       effort: "MEDIUM",
       estimated_days: undefined,
       progress_pct: 0,
-      start_date: "",
+      start_date: getTodayLocalIsoDate(),
       end_date: "",
       external_item_code: "",
       requires_exclusive_dedication: false,
@@ -185,9 +201,14 @@ export function DemandFormDialog({
           {mode === "create" ? "Nova demanda" : "Editar demanda"}
         </DialogTitle>
         <DialogDescription>
-          {mode === "create"
-            ? "Preencha os dados da demanda de TI. Campos marcados com * são obrigatórios."
-            : "Atualize os dados da demanda selecionada. As alterações recalculam a prioridade no servidor."}
+          {mode === "create" ? (
+            <>
+              Preencha os dados da demanda de TI. Campos marcados com
+              <RequiredMark /> são obrigatórios.
+            </>
+          ) : (
+            "Atualize os dados da demanda selecionada. As alterações recalculam a pontuação de prioridade no servidor."
+          )}
         </DialogDescription>
       </DialogHeader>
 
@@ -225,17 +246,18 @@ export function DemandFormDialog({
           <div className="flex items-start gap-2.5 rounded-md border border-info-border bg-info-subtle px-3.5 py-2.5 text-xs text-info">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p className="leading-relaxed">
-              A pontuação de prioridade (
-              <span className="font-mono">priority_score</span>) é calculada
-              automaticamente no servidor a partir de impacto, urgência e
-              esforço.
+              A pontuação de prioridade é calculada automaticamente no servidor
+              a partir de impacto, urgência e esforço.
             </p>
           </div>
 
           <fieldset disabled={isPending} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor={fieldId("project_name")}>Projeto *</Label>
+                <Label htmlFor={fieldId("project_name")}>
+                  Projeto
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={fieldId("project_name")}
                   type="text"
@@ -258,7 +280,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor={fieldId("objective")}>Objetivo *</Label>
+                <Label htmlFor={fieldId("objective")}>
+                  Objetivo
+                  <RequiredMark />
+                </Label>
                 <Textarea
                   id={fieldId("objective")}
                   rows={3}
@@ -281,7 +306,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("area_code")}>Área *</Label>
+                <Label htmlFor={fieldId("area_code")}>
+                  Área
+                  <RequiredMark />
+                </Label>
                 <Select
                   id={fieldId("area_code")}
                   aria-invalid={Boolean(errors.area_code)}
@@ -307,7 +335,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("status")}>Status *</Label>
+                <Label htmlFor={fieldId("status")}>
+                  Status
+                  <RequiredMark />
+                </Label>
                 <Select
                   id={fieldId("status")}
                   aria-invalid={Boolean(errors.status)}
@@ -333,7 +364,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("requester_name")}>Solicitante *</Label>
+                <Label htmlFor={fieldId("requester_name")}>
+                  Solicitante
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={fieldId("requester_name")}
                   type="text"
@@ -358,7 +392,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("owner_name")}>Responsável *</Label>
+                <Label htmlFor={fieldId("owner_name")}>
+                  Responsável
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={fieldId("owner_name")}
                   type="text"
@@ -381,7 +418,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("impact")}>Impacto *</Label>
+                <Label htmlFor={fieldId("impact")}>
+                  Impacto
+                  <RequiredMark />
+                </Label>
                 <Select
                   id={fieldId("impact")}
                   aria-invalid={Boolean(errors.impact)}
@@ -407,7 +447,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("urgency")}>Urgência *</Label>
+                <Label htmlFor={fieldId("urgency")}>
+                  Urgência
+                  <RequiredMark />
+                </Label>
                 <Select
                   id={fieldId("urgency")}
                   aria-invalid={Boolean(errors.urgency)}
@@ -433,7 +476,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("effort")}>Esforço *</Label>
+                <Label htmlFor={fieldId("effort")}>
+                  Esforço
+                  <RequiredMark />
+                </Label>
                 <Select
                   id={fieldId("effort")}
                   aria-invalid={Boolean(errors.effort)}
@@ -460,7 +506,8 @@ export function DemandFormDialog({
 
               <div className="space-y-1.5">
                 <Label htmlFor={fieldId("estimated_days")}>
-                  Prazo estimado (dias) *
+                  Prazo estimado (dias)
+                  <RequiredMark />
                 </Label>
                 <Input
                   id={fieldId("estimated_days")}
@@ -488,7 +535,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("progress_pct")}>Progresso (%) *</Label>
+                <Label htmlFor={fieldId("progress_pct")}>
+                  Progresso (%)
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={fieldId("progress_pct")}
                   type="number"
@@ -541,7 +591,10 @@ export function DemandFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId("start_date")}>Data de início *</Label>
+                <Label htmlFor={fieldId("start_date")}>
+                  Data de início
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={fieldId("start_date")}
                   type="date"

@@ -1,5 +1,10 @@
 import type { BadgeProps } from "@/components/ui/badge";
-import type { DemandStatus } from "@/schemas/demand";
+import type {
+  DemandEffort,
+  DemandImpact,
+  DemandStatus,
+  DemandUrgency,
+} from "@/schemas/demand";
 
 const PRIORITY_NUMBER_FORMAT = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
@@ -16,15 +21,35 @@ const AUDIT_DATETIME_FORMAT = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "short",
 });
 
-export const STATUS_BADGE_VARIANT: Record<
-  DemandStatus,
-  NonNullable<BadgeProps["variant"]>
-> = {
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+export const STATUS_BADGE_VARIANT: Record<DemandStatus, BadgeVariant> = {
   PLANNING: "secondary",
   IN_PROGRESS: "info",
   PAUSED: "warning",
   COMPLETED: "success",
   CANCELLED: "destructive",
+};
+
+export const IMPACT_BADGE_VARIANT: Record<DemandImpact, BadgeVariant> = {
+  LOW: "secondary",
+  MEDIUM: "info",
+  HIGH: "warning",
+  CRITICAL: "destructive",
+};
+
+export const URGENCY_BADGE_VARIANT: Record<DemandUrgency, BadgeVariant> = {
+  LOW: "secondary",
+  MEDIUM: "info",
+  HIGH: "warning",
+  CRITICAL: "destructive",
+};
+
+export const EFFORT_BADGE_VARIANT: Record<DemandEffort, BadgeVariant> = {
+  LOW: "secondary",
+  MEDIUM: "info",
+  HIGH: "warning",
+  VERY_HIGH: "destructive",
 };
 
 export function formatPriorityScore(score: number): string {

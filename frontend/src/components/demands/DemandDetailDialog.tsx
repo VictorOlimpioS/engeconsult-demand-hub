@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +18,10 @@ import {
   type DemandResponse,
 } from "@/schemas/demand";
 import {
+  EFFORT_BADGE_VARIANT,
+  IMPACT_BADGE_VARIANT,
   STATUS_BADGE_VARIANT,
+  URGENCY_BADGE_VARIANT,
   clampProgressPct,
   formatAuditDateTimePtBr,
   formatEstimatedDaysFull,
@@ -33,7 +38,7 @@ export interface DemandDetailDialogProps {
 
 interface DetailFieldProps {
   label: string;
-  value: string;
+  value: ReactNode;
   tabular?: boolean;
 }
 
@@ -90,13 +95,13 @@ export function DemandDetailDialog({
         <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/35 p-4 sm:grid-cols-3">
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
-              Score de prioridade
+              Pontuação de prioridade
             </p>
             <p className="text-xl font-semibold text-primary tabular-nums">
               {formatPriorityScore(demand.priority_score)}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              Calculado pelo servidor
+              Calculada pelo servidor
             </p>
           </div>
 
@@ -149,12 +154,30 @@ export function DemandDetailDialog({
             <DetailField label="Solicitante" value={demand.requester_name} />
             <DetailField label="Responsável" value={demand.owner_name} />
             <DetailField label="Área" value={demand.area_name} />
-            <DetailField label="Impacto" value={IMPACT_LABELS[demand.impact]} />
+            <DetailField
+              label="Impacto"
+              value={
+                <Badge variant={IMPACT_BADGE_VARIANT[demand.impact]}>
+                  {IMPACT_LABELS[demand.impact]}
+                </Badge>
+              }
+            />
             <DetailField
               label="Urgência"
-              value={URGENCY_LABELS[demand.urgency]}
+              value={
+                <Badge variant={URGENCY_BADGE_VARIANT[demand.urgency]}>
+                  {URGENCY_LABELS[demand.urgency]}
+                </Badge>
+              }
             />
-            <DetailField label="Esforço" value={EFFORT_LABELS[demand.effort]} />
+            <DetailField
+              label="Esforço"
+              value={
+                <Badge variant={EFFORT_BADGE_VARIANT[demand.effort]}>
+                  {EFFORT_LABELS[demand.effort]}
+                </Badge>
+              }
+            />
             <DetailField
               label="Dedicação exclusiva"
               value={demand.requires_exclusive_dedication ? "Sim" : "Não"}

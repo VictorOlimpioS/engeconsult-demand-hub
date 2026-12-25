@@ -82,10 +82,10 @@ export function DemandFiltersBar({
   return (
     <div
       aria-label="Filtros de demandas"
-      className="rounded-lg border border-border bg-card p-4 shadow-xs"
+      className="rounded-lg border border-border bg-card p-4 shadow-xs sm:p-5"
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.45fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(6rem,0.75fr)]">
+        <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
           <label
             htmlFor="demands-filter-search"
             className="block text-xs font-medium text-muted-foreground"
@@ -94,7 +94,7 @@ export function DemandFiltersBar({
           </label>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#0F3D4C]"
               aria-hidden="true"
             />
             <Input
@@ -103,12 +103,12 @@ export function DemandFiltersBar({
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Buscar por projeto, objetivo, solicitante ou responsável..."
-              className="pl-9"
+              className="pl-10"
             />
           </div>
         </div>
 
-        <div className="space-y-1.5 lg:col-span-3">
+        <div className="space-y-1.5">
           <label
             htmlFor="demands-filter-owner"
             className="block text-xs font-medium text-muted-foreground"
@@ -117,7 +117,7 @@ export function DemandFiltersBar({
           </label>
           <div className="relative">
             <User
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#0F3D4C]"
               aria-hidden="true"
             />
             <Input
@@ -126,12 +126,12 @@ export function DemandFiltersBar({
               value={owner}
               onChange={(event) => onOwnerChange(event.target.value)}
               placeholder="Filtrar por responsável..."
-              className="pl-9"
+              className="pl-10"
             />
           </div>
         </div>
 
-        <div className="space-y-1.5 lg:col-span-2">
+        <div className="space-y-1.5">
           <label
             htmlFor="demands-filter-area"
             className="block text-xs font-medium text-muted-foreground"
@@ -152,7 +152,7 @@ export function DemandFiltersBar({
           </Select>
         </div>
 
-        <div className="space-y-1.5 lg:col-span-2">
+        <div className="space-y-1.5">
           <label
             htmlFor="demands-filter-status"
             className="block text-xs font-medium text-muted-foreground"
@@ -173,7 +173,7 @@ export function DemandFiltersBar({
           </Select>
         </div>
 
-        <div className="space-y-1.5 lg:col-span-1">
+        <div className="space-y-1.5">
           <label
             htmlFor="demands-filter-page-size"
             className="block text-xs font-medium text-muted-foreground"
@@ -195,7 +195,7 @@ export function DemandFiltersBar({
       </div>
 
       {hasActiveFilters ? (
-        <div className="mt-3 flex justify-end border-t border-border/70 pt-3">
+        <div className="mt-3.5 flex justify-end border-t border-border/70 pt-3">
           <Button
             type="button"
             variant="ghost"

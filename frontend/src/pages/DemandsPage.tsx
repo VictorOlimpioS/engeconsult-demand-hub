@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Loader2, Plus, X } from "lucide-react";
 
 import { DeleteDemandDialog } from "@/components/demands/DeleteDemandDialog";
 import { DemandDetailDialog } from "@/components/demands/DemandDetailDialog";
@@ -29,8 +29,10 @@ import type {
 } from "@/schemas/demand";
 
 const FILTER_DEBOUNCE_MS = 350;
+const TOAST_AUTO_DISMISS_MS = 3500;
 
-interface FeedbackBanner {
+interface FeedbackToast {
+  id: number;
   variant: "success" | "destructive";
   message: string;
 }
@@ -59,10 +61,25 @@ export function DemandsPage() {
   const [deletingDemand, setDeletingDemand] = useState<DemandResponse | null>(
     null,
   );
-  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackToast | null>(null);
+  const toastSeqRef = useRef(0);
 
   const trimmedSearch = searchInput.trim();
   const trimmedOwner = ownerInput.trim();
+
+  useEffect(() => {
+    if (!feedback) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setFeedback(null);
+    }, TOAST_AUTO_DISMISS_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [feedback]);
 
   useEffect(() => {
     if (trimmedSearch === debouncedSearch && trimmedOwner === debouncedOwner) {
@@ -175,18 +192,25 @@ export function DemandsPage() {
     setDeletingDemand(demand);
   };
 
+  const showFeedback = (
+    variant: FeedbackToast["variant"],
+    message: string,
+  ) => {
+    toastSeqRef.current += 1;
+    setFeedback({ id: toastSeqRef.current, variant, message });
+  };
+
   const handleFormSuccess = (
     savedDemand: DemandResponse,
     mode: DemandFormMode,
   ) => {
     const formattedScore = formatPriorityScore(savedDemand.priority_score);
-    setFeedback({
-      variant: "success",
-      message:
-        mode === "create"
-          ? `Demanda criada com sucesso. Prioridade calculada pelo servidor: ${formattedScore}.`
-          : `Demanda atualizada com sucesso. Prioridade recalculada: ${formattedScore}.`,
-    });
+    showFeedback(
+      "success",
+      mode === "create"
+        ? `Demanda criada com sucesso. Pontuação de prioridade calculada: ${formattedScore}.`
+        : `Demanda atualizada com sucesso. Pontuação de prioridade recalculada: ${formattedScore}.`,
+    );
   };
 
   const handleDeleteSuccess = (deletedDemand: DemandResponse) => {
@@ -200,16 +224,14 @@ export function DemandsPage() {
       setPage((currentPage) => Math.max(1, currentPage - 1));
     }
 
-    setFeedback({
-      variant: "success",
-      message: "Demanda excluída com sucesso.",
-    });
+    showFeedback("success", "Demanda excluída com sucesso.");
   };
 
   const totalCount = data?.total ?? 0;
+  const isUpdating = demandsQuery.isFetching && !demandsQuery.isPending;
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -222,18 +244,8 @@ export function DemandsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {demandsQuery.isPending ? (
-            <Skeleton className="h-6 w-28 rounded-md" />
-          ) : !demandsQuery.isError && data ? (
-            <Badge variant="outline" className="tabular-nums">
-              {totalCount} {totalCount === 1 ? "demanda" : "demandas"}
-            </Badge>
-          ) : null}
-
-          {user ? (
-            <Badge variant={isAdmin ? "default" : "secondary"}>
-              {isAdmin ? "Administrador" : "Somente leitura"}
-            </Badge>
+          {user && !isAdmin ? (
+            <Badge variant="secondary">Somente leitura</Badge>
           ) : null}
 
           {isAdmin ? (
@@ -244,32 +256,6 @@ export function DemandsPage() {
           ) : null}
         </div>
       </div>
-
-      {feedback ? (
-        <Alert
-          variant={feedback.variant}
-          role={feedback.variant === "success" ? "status" : "alert"}
-          aria-live="polite"
-          className="pr-11 shadow-xs"
-        >
-          {feedback.variant === "success" ? (
-            <CheckCircle2 aria-hidden="true" />
-          ) : (
-            <AlertCircle aria-hidden="true" />
-          )}
-          <AlertDescription className="font-medium">
-            {feedback.message}
-          </AlertDescription>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            aria-label="Fechar aviso"
-            className="absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-md opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </Alert>
-      ) : null}
 
       <DemandFiltersBar
         search={searchInput}
@@ -285,6 +271,40 @@ export function DemandsPage() {
         onPageSizeChange={handlePageSizeChange}
         onClearFilters={handleClearFilters}
       />
+
+      {!demandsQuery.isError ? (
+        <div className="flex min-h-6 flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
+          <div>
+            {demandsQuery.isPending ? (
+              <Skeleton className="h-4 w-32 rounded" />
+            ) : data ? (
+              <p className="tabular-nums">
+                <span className="font-semibold text-foreground">
+                  {totalCount}
+                </span>{" "}
+                {hasActiveFilters
+                  ? totalCount === 1
+                    ? "demanda encontrada"
+                    : "demandas encontradas"
+                  : totalCount === 1
+                    ? "demanda"
+                    : "demandas"}
+              </p>
+            ) : null}
+          </div>
+
+          {isUpdating ? (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 font-medium text-[#0F3D4C]"
+            >
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              Atualizando resultados...
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       <DemandsTable
         items={data?.items ?? []}
@@ -344,6 +364,33 @@ export function DemandsPage() {
             onSuccess={handleDeleteSuccess}
           />
         </>
+      ) : null}
+      {feedback ? (
+        <div className="fixed right-5 bottom-5 z-50 w-[calc(100vw-2.5rem)] max-w-md">
+          <Alert
+            variant={feedback.variant}
+            role={feedback.variant === "success" ? "status" : "alert"}
+            aria-live="polite"
+            className="pr-11 shadow-lg"
+          >
+            {feedback.variant === "success" ? (
+              <CheckCircle2 aria-hidden="true" />
+            ) : (
+              <AlertCircle aria-hidden="true" />
+            )}
+            <AlertDescription className="font-medium">
+              {feedback.message}
+            </AlertDescription>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              aria-label="Fechar aviso"
+              className="absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-md opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </Alert>
+        </div>
       ) : null}
     </section>
   );
