@@ -16,20 +16,23 @@ Only verified commands currently available in this environment (Windows PowerShe
 ```bash
 git check-ignore -v .env .env.example   # verify secret ignore rules
 git status                              # verify clean working tree
-docker compose up --build -d            # start db + backend (US-03)
-curl http://localhost:8000/health       # expect 200 {"status": "ok", "database": "connected"}
-docker compose exec -T backend alembic upgrade head      # apply migrations (US-04)
-docker compose exec -T backend alembic downgrade base     # revert all migrations
+docker compose config -q                # validate docker-compose.yml syntax
+docker compose up --build -d            # start db + backend (auto migrations + seed) + frontend on :80
+docker compose ps                       # verify db, backend, and frontend are healthy
+curl http://localhost/health            # health check via Nginx proxy on :80 (or :8000 directly)
+docker compose exec -T backend alembic upgrade head      # apply migrations
+docker compose exec -T backend alembic check             # verify models match migrations
+docker compose exec -T backend alembic downgrade base    # revert all migrations
 docker compose exec -T backend python -m app.db.seed     # idempotent seed (5 areas, admin, viewer)
 docker compose exec -T backend ruff check .
 docker compose exec -T backend pytest -v
 docker compose exec -T backend pytest tests/unit/test_health.py::test_health_returns_503_when_database_is_down -v
-docker compose exec -T backend python -m app.ingestion.cli --help        # ingestion CLI usage (US-05)
+docker compose exec -T backend python -m app.ingestion.cli --help        # ingestion CLI usage
 docker compose cp <arquivo.xlsx> backend:/tmp/download.xlsx             # copy the spreadsheet into the container (never commit .xlsx)
 docker compose exec -T backend python -m app.ingestion.cli --source file --path /tmp/download.xlsx   # idempotent ingestion + quarantine
-docker compose exec -T backend python -m app.ingestion.cli --source web  # authenticated web extraction + idempotent ingestion (US-06)
+docker compose exec -T backend python -m app.ingestion.cli --source web  # authenticated web extraction + idempotent ingestion
 docker compose down                     # stop services
-npm --prefix frontend run dev           # start Vite dev server on :5173 with /api proxy (US-10)
+npm --prefix frontend run dev           # start Vite dev server on :5173 with /api proxy
 npm --prefix frontend run lint          # run ESLint on frontend/
 npm --prefix frontend run typecheck     # run TypeScript strict checks (app + node)
 npm --prefix frontend run build         # typecheck and build frontend bundle
@@ -39,14 +42,14 @@ Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional sho
 
 ## Project map
 
-| Path                     | What it holds                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `backend/`               | FastAPI REST API, SQLAlchemy models, Alembic migrations, CLI ingestion pipeline, and backend tests (from US-03). |
-| `frontend/`              | React + TypeScript SPA, Tailwind/shadcn UI, TanStack Query, Recharts, and Nginx config (from US-10).             |
-| `docs/adrs/`             | Architecture Decision Records (ADRs) documenting key trade-offs.                                                 |
-| `docs/ai-review-log.md`  | Real log of AI mistakes detected and fixed by the developer (feeds README question #4).                          |
-| `.github/`               | Pull Request template and GitHub Actions CI workflow (from US-14).                                               |
-| `INDEX.md`, `knowledge/` | Project knowledge base in PT-BR. Read `INDEX.md` first.                                                          |
+| Path                     | What it holds                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `backend/`               | FastAPI REST API, SQLAlchemy models, Alembic migrations, CLI ingestion pipeline, and backend tests.     |
+| `frontend/`              | React + TypeScript SPA, Tailwind/shadcn UI, TanStack Query, Recharts, Dockerfile, and Nginx config.     |
+| `docs/adrs/`             | Architecture Decision Records (ADRs) documenting key trade-offs.                                        |
+| `docs/ai-review-log.md`  | Real log of AI mistakes detected and fixed by the developer (feeds README question #4).                 |
+| `.github/`               | Pull Request template and GitHub Actions CI workflow (from US-14).                                      |
+| `INDEX.md`, `knowledge/` | Project knowledge base in PT-BR. Read `INDEX.md` first.                                                 |
 
 ## Code conventions
 

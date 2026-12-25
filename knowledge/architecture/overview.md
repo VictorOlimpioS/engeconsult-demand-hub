@@ -2,11 +2,11 @@
 
 ## 1. Topologia Docker Compose (3 containers)
 
-- **db (PostgreSQL 16):** porta `5432` exposta no host (acesso direto para Power BI e DBeaver), volume persistente e healthcheck. Contém dois schemas:
+- **db (PostgreSQL 16):** porta `5432` exposta no host (`${POSTGRES_PORT:-5432}:5432`, acesso direto para Power BI e DBeaver), volume persistente (`postgres_data`) e healthcheck (`pg_isready`). Contém dois schemas:
   - `public`: tabelas operacionais e de auditoria de carga.
   - `analytics`: exclusivamente as 4 VIEWs BI-ready (isolamento total da tabela `users`).
-- **backend (Python 3.12 + FastAPI):** Uvicorn na porta interna `8000`, SQLAlchemy 2.0, Alembic, Pydantic v2, Pytest e Ruff. Concentra API REST, autenticação/RBAC, logs JSON LGPD e pipeline CLI de ingestão.
-- **frontend (React + TypeScript + Nginx):** build multi-stage servido pelo Nginx atuando como reverse proxy (`/api/*` -> `backend:8000`), eliminando problemas de CORS e simulando topologia de produção.
+- **backend (Python 3.12 + FastAPI):** sobe após `db` ficar `healthy`, executa o `entrypoint.sh` idempotente (`alembic upgrade head` + `python -m app.db.seed`) e inicia o Uvicorn na porta `8000` (`${BACKEND_PORT:-8000}:8000`), com healthcheck em `http://127.0.0.1:8000/health`. Concentra API REST, SQLAlchemy 2.0, Alembic, Pydantic v2, autenticação/RBAC, logs JSON LGPD, pipeline CLI de ingestão, Pytest e Ruff.
+- **frontend (React + TypeScript + Vite + Nginx):** build multi-stage (`node:20-alpine` -> `nginx:1.27-alpine`) exposto na porta `80` (`${FRONTEND_PORT:-80}:80`), sobe após `backend` ficar `healthy`, com healthcheck em `http://127.0.0.1/index.html`. Atua como reverse proxy (`/api/*` e `/health` -> `${BACKEND_UPSTREAM}`, padrão `http://backend:8000`) com fallback SPA (`try_files`) e cabeçalhos de segurança, eliminando problemas de CORS e simulando topologia de produção.
 
 ## 2. Segurança e LGPD por Design
 
