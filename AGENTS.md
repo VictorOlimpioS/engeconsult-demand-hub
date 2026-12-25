@@ -35,6 +35,7 @@ docker compose down                     # stop services
 npm --prefix frontend run dev           # start Vite dev server on :5173 with /api proxy
 npm --prefix frontend run lint          # run ESLint on frontend/
 npm --prefix frontend run typecheck     # run TypeScript strict checks (app + node)
+npm --prefix frontend run test          # run Vitest + React Testing Library suite
 npm --prefix frontend run build         # typecheck and build frontend bundle
 ```
 
@@ -48,7 +49,7 @@ Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional sho
 | `frontend/`              | React + TypeScript SPA, Tailwind/shadcn UI, TanStack Query, Recharts, Dockerfile, and Nginx config.     |
 | `docs/adrs/`             | Architecture Decision Records (ADRs) documenting key trade-offs.                                        |
 | `docs/ai-review-log.md`  | Real log of AI mistakes detected and fixed by the developer (feeds README question #4).                 |
-| `.github/`               | Pull Request template and GitHub Actions CI workflow (from US-14).                                      |
+| `.github/`               | Pull Request template and GitHub Actions CI workflow.                                                   |
 | `INDEX.md`, `knowledge/` | Project knowledge base in PT-BR. Read `INDEX.md` first.                                                 |
 
 ## Code conventions
@@ -71,6 +72,7 @@ demand = Demand(**payload.model_dump())  # allows spoofing created_by / priority
 ## Tests
 
 - Backend tests live under `backend/tests/` (`unit/` for pure logic without DB/network; `integration/` for PostgreSQL, Alembic, RBAC, and API routes).
+- Frontend tests live under `frontend/src/**/__tests__/` using Vitest and React Testing Library.
 - Every critical flow requires automated tests: 7 sanitization rules, 2-run idempotency, quarantine errors, RBAC (401/403), CRUD, and the 4 `analytics` VIEWs.
 - Never delete, comment out, skip, or weaken an existing test to make a check pass.
 
