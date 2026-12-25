@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { INSIGHTS_QUERY_KEY } from "@/hooks/use-insights";
 import { PEOPLE_QUERY_KEY } from "@/hooks/use-people";
 import type { ApiError } from "@/lib/api-client";
 import type {
@@ -43,6 +44,7 @@ export function useCreateDemand() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: INSIGHTS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY }),
       ]);
     },
@@ -57,6 +59,7 @@ export function useUpdateDemand() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: INSIGHTS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY }),
       ]);
     },
@@ -69,7 +72,10 @@ export function useDeleteDemand() {
   return useMutation<void, ApiError, string>({
     mutationFn: (id) => deleteDemand(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: INSIGHTS_QUERY_KEY }),
+      ]);
     },
   });
 }

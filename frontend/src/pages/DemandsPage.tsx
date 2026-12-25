@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Plus, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import { DeleteDemandDialog } from "@/components/demands/DeleteDemandDialog";
 import { DemandDetailDialog } from "@/components/demands/DemandDetailDialog";
@@ -19,13 +20,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/auth-context";
 import { useDemandsList } from "@/hooks/use-demands";
-import type {
-  AreaCode,
-  DemandListParams,
-  DemandResponse,
-  DemandSortBy,
-  DemandStatus,
-  SortOrder,
+import {
+  areaCodeSchema,
+  type AreaCode,
+  type DemandListParams,
+  type DemandResponse,
+  type DemandSortBy,
+  type DemandStatus,
+  type SortOrder,
 } from "@/schemas/demand";
 
 const FILTER_DEBOUNCE_MS = 350;
@@ -37,15 +39,31 @@ interface FeedbackToast {
   message: string;
 }
 
+function parseAreaQueryParam(searchParams: URLSearchParams): AreaCode | "" {
+  const parsed = areaCodeSchema.safeParse(searchParams.get("area"));
+  return parsed.success ? parsed.data : "";
+}
+
+function parseOwnerQueryParam(searchParams: URLSearchParams): string {
+  return (searchParams.get("owner") ?? "").trim();
+}
+
 export function DemandsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const [searchParams] = useSearchParams();
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [ownerInput, setOwnerInput] = useState("");
-  const [debouncedOwner, setDebouncedOwner] = useState("");
-  const [areaCode, setAreaCode] = useState<AreaCode | "">("");
+  const [ownerInput, setOwnerInput] = useState(() =>
+    parseOwnerQueryParam(searchParams),
+  );
+  const [debouncedOwner, setDebouncedOwner] = useState(() =>
+    parseOwnerQueryParam(searchParams),
+  );
+  const [areaCode, setAreaCode] = useState<AreaCode | "">(() =>
+    parseAreaQueryParam(searchParams),
+  );
   const [status, setStatus] = useState<DemandStatus | "">("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSizeOption>(10);
