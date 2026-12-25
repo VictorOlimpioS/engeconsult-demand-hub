@@ -82,20 +82,20 @@ function getFallbackErrorMessage(status: number, skipAuth: boolean): string {
   switch (status) {
     case 401:
       return skipAuth
-        ? "Credenciais invalidas."
-        : "Sua sessao expirou. Faca login novamente para continuar.";
+        ? "Credenciais inválidas."
+        : "Sua sessão expirou. Faça login novamente para continuar.";
     case 403:
-      return "Voce nao tem permissao para executar esta operacao.";
+      return "Você não tem permissão para executar esta operação.";
     case 404:
-      return "Recurso nao encontrado.";
+      return "Recurso não encontrado.";
     case 409:
-      return "Conflito ao processar a operacao.";
+      return "Conflito ao processar a operação.";
     case 422:
-      return "Dados invalidos. Verifique os campos informados.";
+      return "Dados inválidos. Verifique os campos informados.";
     case 502:
     case 503:
     case 504:
-      return "Servico temporariamente indisponivel. Tente novamente em instantes.";
+      return "Serviço temporariamente indisponível. Tente novamente em instantes.";
     default:
       return "Ocorreu um erro inesperado ao comunicar com o servidor.";
   }
@@ -128,7 +128,7 @@ async function parseErrorResponse(
         });
       }
     } catch {
-      // Resposta de erro nao-JSON (ex.: 502/503 de proxy) segue para fallback seguro.
+      // Resposta de erro não-JSON (ex.: 502/503 de proxy) segue para fallback seguro.
     }
   }
 
@@ -212,7 +212,7 @@ export async function apiRequest<T = void>(
       status: 0,
       code: "NETWORK_ERROR",
       message:
-        "Nao foi possivel conectar ao servidor. Verifique sua conexao e tente novamente.",
+        "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
       details: null,
       requestId: null,
     });
@@ -263,7 +263,7 @@ export async function apiRequest<T = void>(
     throw new ApiError({
       status: response.status,
       code: "INVALID_RESPONSE_FORMAT",
-      message: "Resposta invalida recebida do servidor.",
+      message: "Resposta inválida recebida do servidor.",
       details: null,
       requestId: headerRequestId,
     });

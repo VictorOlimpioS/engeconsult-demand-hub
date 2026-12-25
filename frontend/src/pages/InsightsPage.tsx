@@ -13,10 +13,10 @@ export function InsightsPage() {
     <section className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Insights e Governanca
+          Insights e Governança
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Visao executiva de priorizacao, carga de responsaveis, risco de
+          Visão executiva de priorização, carga de responsáveis, risco de
           cronograma e anomalias de dados.
         </p>
       </div>
@@ -27,17 +27,17 @@ export function InsightsPage() {
             <BarChart3 className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <CardTitle>Painel Analitico do Portfolio</CardTitle>
+            <CardTitle>Painel Analítico do Portfólio</CardTitle>
             <CardDescription>
-              Integracao das visoes analiticas prevista para a proxima etapa
+              Integração das visões analíticas prevista para a próxima etapa
               (US-12).
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="text-sm leading-relaxed text-muted-foreground">
-          Os indicadores e graficos conectados as 4 VIEWs analiticas de
-          governanca (prioridade, carga de trabalho, risco de cronograma e
-          anomalias do portfolio) serao integrados na US-12 diretamente a partir
+          Os indicadores e gráficos conectados às 4 VIEWs analíticas de
+          governança (prioridade, carga de trabalho, risco de cronograma e
+          anomalias do portfólio) serão integrados na US-12 diretamente a partir
           dos endpoints reais da API.
         </CardContent>
       </Card>

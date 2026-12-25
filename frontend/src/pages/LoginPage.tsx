@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, Info, Loader2, Lock } from "lucide-react";
+import { AlertCircle, Info, Loader2 } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,12 +21,28 @@ interface RedirectLocationLike {
   hash?: unknown;
 }
 
+function hasAsciiControlChars(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function isSafeInternalPath(path: string): boolean {
+  if (hasAsciiControlChars(path)) {
+    return false;
+  }
+
+  const normalized = path.trim();
   return (
-    path.startsWith("/") &&
-    !path.startsWith("//") &&
-    !path.includes("://") &&
-    !path.includes("\\")
+    normalized.startsWith("/") &&
+    !normalized.startsWith("//") &&
+    !normalized.includes("://") &&
+    !normalized.includes("\\")
   );
 }
 
@@ -40,7 +55,7 @@ function getSafeRedirectTarget(state: unknown): string {
   let candidate = "";
 
   if (typeof from === "string") {
-    candidate = from.trim();
+    candidate = from;
   } else if (typeof from === "object" && from !== null) {
     const locationLike = from as RedirectLocationLike;
     if (typeof locationLike.pathname === "string") {
@@ -52,11 +67,16 @@ function getSafeRedirectTarget(state: unknown): string {
     }
   }
 
-  if (!isSafeInternalPath(candidate) || candidate.startsWith("/login")) {
+  if (!isSafeInternalPath(candidate)) {
     return "/demands";
   }
 
-  return candidate;
+  const normalized = candidate.trim();
+  if (normalized.startsWith("/login")) {
+    return "/demands";
+  }
+
+  return normalized;
 }
 
 export function LoginPage() {
@@ -90,7 +110,7 @@ export function LoginPage() {
             className="h-4 w-4 animate-spin text-primary-foreground"
             aria-hidden="true"
           />
-          <span className="text-sm font-medium">Validando sessao...</span>
+          <span className="text-sm font-medium">Validando sessão...</span>
         </div>
       </div>
     );
@@ -100,7 +120,9 @@ export function LoginPage() {
     return <Navigate to={redirectTarget} replace />;
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ): Promise<void> {
     event.preventDefault();
     clearSessionExpiredMessage();
     setSubmitError(null);
@@ -129,18 +151,18 @@ export function LoginPage() {
     } catch (error: unknown) {
       if (error instanceof ApiError) {
         if (error.status === 401) {
-          setSubmitError("Credenciais invalidas.");
+          setSubmitError("Usuário ou senha inválidos.");
         } else if (error.status === 0) {
           setSubmitError(error.message);
         } else {
           setSubmitError(
             error.message ||
-              "Nao foi possivel autenticar. Tente novamente em instantes.",
+              "Não foi possível autenticar. Tente novamente em instantes.",
           );
         }
       } else {
         setSubmitError(
-          "Nao foi possivel conectar ao servidor. Verifique sua conexao e tente novamente.",
+          "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
         );
       }
     } finally {
@@ -150,55 +172,59 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-header-dark px-4 py-10">
-      <Card className="w-full max-w-md overflow-hidden border-slate-200/20 bg-card shadow-lg">
-        <div className="bg-primary px-6 py-5 text-primary-foreground">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-200">
-                ENGECONSULT
-              </p>
-              <h1 className="mt-1 text-xl font-semibold tracking-tight text-white">
-                Demand Hub
-              </h1>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded border border-white/25 bg-white/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-100">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              ACESSO RESTRITO
-            </span>
-          </div>
+      <Card className="w-full max-w-105 overflow-hidden rounded-xl border-0 bg-white shadow-2xl">
+        <div className="bg-primary px-8 py-12 text-center text-primary-foreground">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-200/90">
+            ENGECONSULT
+          </p>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">
+            Demand Hub
+          </h1>
+          <span className="mt-3 inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/95">
+            ACESSO RESTRITO
+          </span>
         </div>
 
-        <CardContent className="space-y-5 p-6">
-          <div className="rounded-r-md border-l-4 border-primary bg-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            O acesso a este ambiente e restrito a usuarios autenticados da
-            plataforma de gestao de demandas de TI.
+        <CardContent className="space-y-5 p-8">
+          <div className="rounded-r-md border-l-4 border-primary bg-slate-50 px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+              BEM-VINDO
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              Acesso restrito à plataforma de gestão de demandas de TI.
+            </p>
           </div>
 
           {sessionExpiredMessage ? (
-            <Alert variant="info">
-              <Info aria-hidden="true" />
-              <AlertTitle>Sessao expirada</AlertTitle>
-              <AlertDescription>{sessionExpiredMessage}</AlertDescription>
-            </Alert>
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-md border border-info-border bg-info-subtle px-3 py-2 text-xs font-medium text-info"
+            >
+              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{sessionExpiredMessage}</span>
+            </div>
           ) : null}
 
           {submitError ? (
-            <Alert variant="destructive">
-              <AlertCircle aria-hidden="true" />
-              <AlertTitle>Falha na autenticacao</AlertTitle>
-              <AlertDescription>{submitError}</AlertDescription>
-            </Alert>
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-md border border-destructive-border bg-destructive-subtle px-3 py-2 text-xs font-medium text-destructive"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{submitError}</span>
+            </div>
           ) : null}
 
           <form
             noValidate
+            aria-busy={isSubmitting}
             onSubmit={(event) => {
               void handleSubmit(event);
             }}
             className="space-y-4"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="login-username">Usuario</Label>
+              <Label htmlFor="login-username">Usuário</Label>
               <Input
                 id="login-username"
                 name="username"
@@ -206,6 +232,7 @@ export function LoginPage() {
                 autoComplete="username"
                 autoFocus
                 disabled={isSubmitting}
+                className="disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-75"
                 value={username}
                 onChange={(event) => {
                   setUsername(event.target.value);
@@ -220,7 +247,7 @@ export function LoginPage() {
                 aria-describedby={
                   fieldErrors.username ? "login-username-error" : undefined
                 }
-                placeholder="Informe seu usuario corporativo"
+                placeholder="Digite seu usuário"
               />
               {fieldErrors.username ? (
                 <p
@@ -240,6 +267,7 @@ export function LoginPage() {
                 type="password"
                 autoComplete="current-password"
                 disabled={isSubmitting}
+                className="disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-75"
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
@@ -254,7 +282,7 @@ export function LoginPage() {
                 aria-describedby={
                   fieldErrors.password ? "login-password-error" : undefined
                 }
-                placeholder="Informe sua senha"
+                placeholder="Digite sua senha"
               />
               {fieldErrors.password ? (
                 <p
@@ -274,7 +302,10 @@ export function LoginPage() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
                   Entrando...
                 </>
               ) : (

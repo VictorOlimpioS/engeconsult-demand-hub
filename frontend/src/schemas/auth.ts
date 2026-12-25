@@ -2,15 +2,15 @@ import { z } from "zod";
 
 export const loginRequestSchema = z.object({
   username: z
-    .string({ required_error: "Informe o usuario." })
+    .string({ required_error: "Informe o usuário." })
     .trim()
-    .min(1, "Informe o usuario.")
-    .max(100, "O usuario deve ter no maximo 100 caracteres."),
-  // Preserva espacos na senha para manter paridade 1:1 com o backend.
+    .min(1, "Informe o usuário.")
+    .max(100, "O usuário deve ter no máximo 100 caracteres."),
+  // Preserva espaços na senha para manter paridade 1:1 com o backend.
   password: z
     .string({ required_error: "Informe a senha." })
     .min(1, "Informe a senha.")
-    .max(256, "A senha deve ter no maximo 256 caracteres."),
+    .max(256, "A senha deve ter no máximo 256 caracteres."),
 });
 
 export const tokenResponseSchema = z.object({

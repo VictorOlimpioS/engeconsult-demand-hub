@@ -22,7 +22,7 @@ export function DemandsPage() {
             Demandas de TI
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Gestao centralizada do portfolio de demandas, priorizacao e
+            Gestão centralizada do portfólio de demandas, priorização e
             acompanhamento operacional.
           </p>
         </div>
@@ -40,16 +40,16 @@ export function DemandsPage() {
             <ClipboardList className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <CardTitle>Modulo de Gestao de Demandas</CardTitle>
+            <CardTitle>Módulo de Gestão de Demandas</CardTitle>
             <CardDescription>
-              Integracao operacional prevista para a proxima etapa (US-11).
+              Integração operacional prevista para a próxima etapa (US-11).
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="text-sm leading-relaxed text-muted-foreground">
-          A listagem paginada de demandas reais da API, os filtros por area,
-          status e busca textual, bem como os formularios de criacao, edicao e
-          remocao com controle de acesso por perfil serao integrados na US-11.
+          A listagem paginada de demandas reais da API, os filtros por área,
+          status e busca textual, bem como os formulários de criação, edição e
+          remoção com controle de acesso por perfil serão integrados na US-11.
         </CardContent>
       </Card>
     </section>

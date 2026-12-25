@@ -3,7 +3,7 @@ import { createContext, useContext } from "react";
 import type { AuthUser, LoginRequest } from "@/schemas/auth";
 
 export const SESSION_EXPIRED_MESSAGE =
-  "Sua sessao expirou. Faca login novamente para continuar.";
+  "Sua sessão expirou. Faça login novamente para continuar.";
 
 export interface AuthContextValue {
   user: AuthUser | null;

@@ -1,16 +1,9 @@
-import { useEffect, useState } from "react";
-import {
-  BarChart3,
-  ClipboardList,
-  LogOut,
-  Menu,
-  User,
-  X,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BarChart3, ClipboardList, LogOut, Menu, X } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/schemas/auth";
@@ -32,10 +25,41 @@ function getRoleLabel(role: UserRole): string {
   return role === "admin" ? "Administrador" : "Somente leitura";
 }
 
+function formatDisplayName(username: string): string {
+  const trimmed = username.trim();
+  if (!trimmed) {
+    return "";
+  }
+
+  return `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}`;
+}
+
+function getUserInitials(username: string): string {
+  const parts = username
+    .trim()
+    .split(/[\s._-]+/)
+    .filter((part) => part.length > 0);
+
+  const firstPart = parts[0];
+  const lastPart = parts.at(-1);
+  if (parts.length >= 2 && firstPart && lastPart) {
+    return `${firstPart.charAt(0)}${lastPart.charAt(0)}`.toUpperCase();
+  }
+
+  const single = firstPart ?? username.trim();
+  if (single.length >= 2) {
+    return single.slice(0, 2).toUpperCase();
+  }
+
+  return single.length === 1 ? single.toUpperCase() : "US";
+}
+
 export function AppShell() {
-  const { user, logout } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isMobileMenuOpen) {
@@ -54,8 +78,38 @@ export function AppShell() {
     };
   }, [isMobileMenuOpen]);
 
+  useEffect(() => {
+    if (!isUserMenuOpen) {
+      return;
+    }
+
+    const handleMouseDown = (event: MouseEvent): void => {
+      if (
+        userMenuRef.current &&
+        event.target instanceof Node &&
+        !userMenuRef.current.contains(event.target)
+      ) {
+        setIsUserMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        setIsUserMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isUserMenuOpen]);
+
   function handleLogout(): void {
     setIsMobileMenuOpen(false);
+    setIsUserMenuOpen(false);
     logout();
     navigate("/login", { replace: true });
   }
@@ -67,7 +121,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 lg:hidden"
             aria-label={isMobileMenuOpen ? "Fechar menu" : "Abrir menu"}
             aria-expanded={isMobileMenuOpen}
             aria-controls="app-sidebar"
@@ -83,21 +137,75 @@ export function AppShell() {
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
               ENGECONSULT
             </span>
-            <span
-              className="h-4 w-px bg-white/20"
-              aria-hidden="true"
-            />
+            <span className="h-4 w-px bg-white/20" aria-hidden="true" />
             <span className="text-sm font-semibold tracking-tight text-white">
               Demand Hub
             </span>
           </div>
+        </div>
+
+        <div className="relative" ref={userMenuRef}>
+          {isLoading ? (
+            <Skeleton
+              className="h-9 w-9 rounded-full bg-white/15"
+              aria-label="Carregando perfil do usuário"
+            />
+          ) : user ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsUserMenuOpen((prev) => !prev)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-primary text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                aria-label="Menu do usuário"
+                aria-expanded={isUserMenuOpen}
+                aria-haspopup="menu"
+              >
+                {getUserInitials(user.username)}
+              </button>
+
+              {isUserMenuOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Conta do usuário"
+                  className="absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-slate-200 bg-white p-3 text-foreground shadow-lg"
+                >
+                  <div className="flex items-center justify-between gap-2 px-1 pb-2.5">
+                    <p
+                      className="min-w-0 truncate text-sm font-semibold text-foreground"
+                      title={formatDisplayName(user.username)}
+                    >
+                      {formatDisplayName(user.username)}
+                    </p>
+                    <Badge
+                      variant={user.role === "admin" ? "default" : "secondary"}
+                      className="shrink-0"
+                    >
+                      {getRoleLabel(user.role)}
+                    </Badge>
+                  </div>
+
+                  <div className="border-t border-slate-100 pt-2">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Sair</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </div>
       </header>
 
       <div className="flex min-h-screen pt-14">
         {isMobileMenuOpen ? (
           <div
-            className="fixed inset-0 top-14 z-30 bg-slate-950/50 md:hidden"
+            className="fixed inset-0 top-14 z-30 bg-slate-950/50 lg:hidden"
             onClick={() => setIsMobileMenuOpen(false)}
             aria-hidden="true"
           />
@@ -105,13 +213,13 @@ export function AppShell() {
 
         <aside
           id="app-sidebar"
-          aria-label="Navegacao principal"
+          aria-label="Navegação principal"
           className={cn(
-            "fixed top-14 bottom-0 left-0 z-40 flex w-56 shrink-0 flex-col border-r border-slate-200 bg-card transition-transform duration-150 md:sticky md:top-14 md:z-10 md:h-[calc(100vh-3.5rem)] md:translate-x-0",
+            "fixed top-14 bottom-0 left-0 z-40 flex w-56 shrink-0 flex-col border-r border-slate-200 bg-card transition-transform duration-150 lg:sticky lg:top-14 lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:translate-x-0",
             isMobileMenuOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          <nav className="flex-1 space-y-1 p-3">
+          <nav className="flex-1 space-y-1.5 p-3">
             {NAVIGATION_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -131,49 +239,10 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-
-          {user ? (
-            <div className="mt-auto border-t border-slate-200 p-3">
-              <div className="rounded-md border border-border bg-muted/40 p-3">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
-                    <User className="h-3.5 w-3.5" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className="truncate text-sm font-medium text-foreground"
-                      title={user.username}
-                    >
-                      {user.username}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-2.5">
-                  <Badge
-                    variant={user.role === "admin" ? "default" : "secondary"}
-                  >
-                    {getRoleLabel(user.role)}
-                  </Badge>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleLogout}
-                  className="mt-3 w-full"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sair
-                </Button>
-              </div>
-            </div>
-          ) : null}
         </aside>
 
         <main className="min-w-0 flex-1 bg-background">
-          <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
             <Outlet />
           </div>
         </main>
