@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { PEOPLE_QUERY_KEY } from "@/hooks/use-people";
 import type { ApiError } from "@/lib/api-client";
 import type {
   DemandListParams,
@@ -40,7 +41,10 @@ export function useCreateDemand() {
   return useMutation<DemandResponse, ApiError, DemandWritePayload>({
     mutationFn: (payload) => createDemand(payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY }),
+      ]);
     },
   });
 }
@@ -51,7 +55,10 @@ export function useUpdateDemand() {
   return useMutation<DemandResponse, ApiError, UpdateDemandVariables>({
     mutationFn: ({ id, payload }) => updateDemand(id, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: DEMANDS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: PEOPLE_QUERY_KEY }),
+      ]);
     },
   });
 }

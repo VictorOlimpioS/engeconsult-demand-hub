@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Info, Loader2 } from "lucide-react";
-import { useForm, type DefaultValues } from "react-hook-form";
+import { Controller, useForm, type DefaultValues } from "react-hook-form";
 
+import { PersonCombobox } from "@/components/demands/PersonCombobox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateDemand, useUpdateDemand } from "@/hooks/use-demands";
+import { usePeopleList } from "@/hooks/use-people";
 import { ApiError } from "@/lib/api-client";
 import {
   AREA_OPTIONS,
@@ -116,9 +118,12 @@ export function DemandFormDialog({
 
   const createMutation = useCreateDemand();
   const updateMutation = useUpdateDemand();
+  const { data: peopleData, isLoading: isPeopleLoading } = usePeopleList();
+  const peopleOptions = peopleData?.items ?? [];
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -368,18 +373,30 @@ export function DemandFormDialog({
                   Solicitante
                   <RequiredMark />
                 </Label>
-                <Input
-                  id={fieldId("requester_name")}
-                  type="text"
-                  maxLength={200}
-                  placeholder="Nome completo do solicitante"
-                  aria-invalid={Boolean(errors.requester_name)}
-                  aria-describedby={
-                    errors.requester_name
-                      ? errorId("requester_name")
-                      : undefined
-                  }
-                  {...register("requester_name")}
+                <Controller
+                  name="requester_name"
+                  control={control}
+                  render={({ field }) => (
+                    <PersonCombobox
+                      id={fieldId("requester_name")}
+                      name={field.name}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      options={peopleOptions}
+                      isLoading={isPeopleLoading}
+                      allowCreate
+                      disabled={isPending}
+                      maxLength={200}
+                      placeholder="Selecione ou digite o nome do solicitante"
+                      ariaInvalid={Boolean(errors.requester_name)}
+                      ariaDescribedBy={
+                        errors.requester_name
+                          ? errorId("requester_name")
+                          : undefined
+                      }
+                    />
+                  )}
                 />
                 {errors.requester_name ? (
                   <p
@@ -396,16 +413,28 @@ export function DemandFormDialog({
                   Responsável
                   <RequiredMark />
                 </Label>
-                <Input
-                  id={fieldId("owner_name")}
-                  type="text"
-                  maxLength={200}
-                  placeholder="Nome completo do responsável"
-                  aria-invalid={Boolean(errors.owner_name)}
-                  aria-describedby={
-                    errors.owner_name ? errorId("owner_name") : undefined
-                  }
-                  {...register("owner_name")}
+                <Controller
+                  name="owner_name"
+                  control={control}
+                  render={({ field }) => (
+                    <PersonCombobox
+                      id={fieldId("owner_name")}
+                      name={field.name}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      options={peopleOptions}
+                      isLoading={isPeopleLoading}
+                      allowCreate
+                      disabled={isPending}
+                      maxLength={200}
+                      placeholder="Selecione ou digite o nome do responsável"
+                      ariaInvalid={Boolean(errors.owner_name)}
+                      ariaDescribedBy={
+                        errors.owner_name ? errorId("owner_name") : undefined
+                      }
+                    />
+                  )}
                 />
                 {errors.owner_name ? (
                   <p

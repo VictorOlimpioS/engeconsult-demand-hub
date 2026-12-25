@@ -1,8 +1,10 @@
-import { Search, User, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 
+import { PersonCombobox } from "@/components/demands/PersonCombobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { usePeopleList } from "@/hooks/use-people";
 import {
   AREA_OPTIONS,
   STATUS_OPTIONS,
@@ -48,6 +50,9 @@ export function DemandFiltersBar({
   onPageSizeChange,
   onClearFilters,
 }: DemandFiltersBarProps) {
+  const { data: peopleData, isLoading: isPeopleLoading } = usePeopleList();
+  const peopleOptions = peopleData?.items ?? [];
+
   const handleAreaChange = (rawValue: string) => {
     if (rawValue === "") {
       onAreaCodeChange("");
@@ -115,20 +120,15 @@ export function DemandFiltersBar({
           >
             Responsável
           </label>
-          <div className="relative">
-            <User
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#0F3D4C]"
-              aria-hidden="true"
-            />
-            <Input
-              id="demands-filter-owner"
-              type="search"
-              value={owner}
-              onChange={(event) => onOwnerChange(event.target.value)}
-              placeholder="Filtrar por responsável..."
-              className="pl-10"
-            />
-          </div>
+          <PersonCombobox
+            id="demands-filter-owner"
+            value={owner}
+            onChange={onOwnerChange}
+            options={peopleOptions}
+            isLoading={isPeopleLoading}
+            allowCreate={false}
+            placeholder="Filtrar por responsável..."
+          />
         </div>
 
         <div className="space-y-1.5">
