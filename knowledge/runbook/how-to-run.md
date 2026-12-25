@@ -102,11 +102,12 @@ curl -s -i -X POST http://localhost:8000/api/v1/demands \
   - `docker compose exec -T backend pytest -v`
   - `docker compose exec -T backend alembic check`
 
-## 8. Frontend (US-10)
+## 8. Frontend (US-10 a US-12)
 
 - Pré-requisito: Node.js 20+ e npm instalados localmente, com o backend ativo em `http://localhost:8000` (`docker compose up --build -d`).
 - Instalar dependências: `npm --prefix frontend install` (ou `npm install` dentro de `frontend/`).
 - Servidor de desenvolvimento: `npm --prefix frontend run dev` — sobe em `http://localhost:5173` com proxy automático do Vite encaminhando `/api` para `http://localhost:8000` (sem necessidade de CORS; alvo sobrescrevível via `VITE_API_PROXY_TARGET`).
+- Painel analítico `/insights` (US-12): acessível em modo somente leitura para `admin` e `viewer`, carregado sob demanda via `React.lazy` (code splitting), com filtro global por área e consumo paralelo dos 4 endpoints `/api/v1/insights/priority`, `/api/v1/insights/workload`, `/api/v1/insights/schedule-risk` e `/api/v1/insights/anomalies`.
 - Checagens de qualidade e build:
   - Lint: `npm --prefix frontend run lint`
   - Typecheck: `npm --prefix frontend run typecheck`

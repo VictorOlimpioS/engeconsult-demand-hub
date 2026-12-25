@@ -1,46 +1,121 @@
-import { BarChart3 } from "lucide-react";
+import { useState } from "react";
 
+import { AnomaliesGovernanceSection } from "@/components/insights/AnomaliesGovernanceSection";
+import { InsightsHeaderBar } from "@/components/insights/InsightsHeaderBar";
+import { InsightsKpiRow } from "@/components/insights/InsightsKpiRow";
+import { PriorityRankingSection } from "@/components/insights/PriorityRankingSection";
+import { ScheduleRiskSection } from "@/components/insights/ScheduleRiskSection";
+import { WorkloadConflictsSection } from "@/components/insights/WorkloadConflictsSection";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  useAnomaliesInsights,
+  usePriorityInsights,
+  useScheduleRiskInsights,
+  useWorkloadInsights,
+} from "@/hooks/use-insights";
+import type { AreaCode } from "@/schemas/demand";
 
 export function InsightsPage() {
+  const [selectedArea, setSelectedArea] = useState<AreaCode | "">("");
+
+  const areaCode = selectedArea === "" ? undefined : selectedArea;
+
+  const priorityQuery = usePriorityInsights({ area_code: areaCode });
+  const workloadQuery = useWorkloadInsights({ area_code: areaCode });
+  const scheduleRiskQuery = useScheduleRiskInsights({ area_code: areaCode });
+  const anomaliesQuery = useAnomaliesInsights({ area_code: areaCode });
+
+  const priorityItems = priorityQuery.isError
+    ? undefined
+    : priorityQuery.data?.items;
+  const workloadItems = workloadQuery.isError
+    ? undefined
+    : workloadQuery.data?.items;
+  const scheduleRiskItems = scheduleRiskQuery.isError
+    ? undefined
+    : scheduleRiskQuery.data?.items;
+  const anomalyItems = anomaliesQuery.isError
+    ? undefined
+    : anomaliesQuery.data?.items;
+
+  const isRefreshing =
+    priorityQuery.isFetching ||
+    workloadQuery.isFetching ||
+    scheduleRiskQuery.isFetching ||
+    anomaliesQuery.isFetching;
+
+  const handleRefresh = () => {
+    void Promise.all([
+      priorityQuery.refetch(),
+      workloadQuery.refetch(),
+      scheduleRiskQuery.refetch(),
+      anomaliesQuery.refetch(),
+    ]);
+  };
+
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Insights e Governança
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Visão executiva de priorização, carga de responsáveis, risco de
-          cronograma e anomalias de dados.
-        </p>
-      </div>
+      <InsightsHeaderBar
+        selectedArea={selectedArea}
+        onAreaChange={setSelectedArea}
+        onRefresh={handleRefresh}
+        isRefreshing={isRefreshing}
+      />
 
-      <Card>
-        <CardHeader className="flex flex-row items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="space-y-1">
-            <CardTitle>Painel Analítico do Portfólio</CardTitle>
-            <CardDescription>
-              Integração das visões analíticas prevista para a próxima etapa
-              (US-12).
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="text-sm leading-relaxed text-muted-foreground">
-          Os indicadores e gráficos conectados às 4 VIEWs analíticas de
-          governança (prioridade, carga de trabalho, risco de cronograma e
-          anomalias do portfólio) serão integrados na US-12 diretamente a partir
-          dos endpoints reais da API.
-        </CardContent>
-      </Card>
+      <InsightsKpiRow
+        priorityItems={priorityItems}
+        priorityLoading={priorityQuery.isPending}
+        priorityError={priorityQuery.isError}
+        workloadItems={workloadItems}
+        workloadLoading={workloadQuery.isPending}
+        workloadError={workloadQuery.isError}
+        scheduleRiskItems={scheduleRiskItems}
+        scheduleRiskLoading={scheduleRiskQuery.isPending}
+        scheduleRiskError={scheduleRiskQuery.isError}
+        anomalyItems={anomalyItems}
+        anomaliesLoading={anomaliesQuery.isPending}
+        anomaliesError={anomaliesQuery.isError}
+      />
+
+      <PriorityRankingSection
+        items={priorityItems}
+        isLoading={priorityQuery.isPending}
+        isFetching={priorityQuery.isFetching}
+        error={priorityQuery.error}
+        onRetry={() => {
+          void priorityQuery.refetch();
+        }}
+      />
+
+      <WorkloadConflictsSection
+        items={workloadItems}
+        isLoading={workloadQuery.isPending}
+        isFetching={workloadQuery.isFetching}
+        error={workloadQuery.error}
+        onRetry={() => {
+          void workloadQuery.refetch();
+        }}
+      />
+
+      <ScheduleRiskSection
+        items={scheduleRiskItems}
+        isLoading={scheduleRiskQuery.isPending}
+        isFetching={scheduleRiskQuery.isFetching}
+        error={scheduleRiskQuery.error}
+        onRetry={() => {
+          void scheduleRiskQuery.refetch();
+        }}
+      />
+
+      <AnomaliesGovernanceSection
+        items={anomalyItems}
+        isLoading={anomaliesQuery.isPending}
+        isError={anomaliesQuery.isError}
+        error={anomaliesQuery.error}
+        isFetching={anomaliesQuery.isFetching}
+        onRetry={() => {
+          void anomaliesQuery.refetch();
+        }}
+      />
     </section>
   );
 }
