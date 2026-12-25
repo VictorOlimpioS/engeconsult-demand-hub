@@ -44,3 +44,5 @@ export function InsightsPage() {
     </section>
   );
 }
+
+export default InsightsPage;
