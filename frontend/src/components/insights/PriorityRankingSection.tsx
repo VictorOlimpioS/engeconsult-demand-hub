@@ -15,6 +15,7 @@ import {
   formatInteger,
   getPriorityBandBadgeVariant,
 } from "@/components/insights/chart-theme";
+import { InsightInfoPopover } from "@/components/insights/InsightInfoPopover";
 import {
   InsightSectionEmpty,
   InsightSectionError,
@@ -49,6 +50,9 @@ export interface PriorityRankingSectionProps {
   isFetching?: boolean;
   error: Error | null;
   onRetry: () => void;
+  onInspectDemand: (demandId: string) => void;
+  onEditDemand?: (demandId: string) => void;
+  loadingDemandId?: string | null;
 }
 
 interface PriorityChartDatum {
@@ -73,6 +77,12 @@ const BAND_SHORT_LABELS: Record<PriorityBand, string> = {
   "P3 - Média": "P3",
   "P4 - Baixa": "P4",
 };
+
+const PRIORITY_INFO_ITEMS = [
+  "As faixas classificam a pontuação calculada a partir de Impacto, Urgência e Esforço: P1 >= 85, P2 >= 65, P3 >= 45 e P4 < 45.",
+  "O ranking considera apenas demandas ativas (Planejamento, Em andamento e Pausada); concluídas e canceladas não disputam a fila.",
+  "Em caso de empate na pontuação, demandas com menor prazo estimado têm precedência no ranking.",
+] as const;
 
 function PriorityBandTooltip({ active, payload }: PriorityTooltipProps) {
   const datum = payload?.[0]?.payload;
@@ -119,8 +129,13 @@ export function PriorityRankingSection({
   isFetching = false,
   error,
   onRetry,
+  onInspectDemand,
+  onEditDemand,
+  loadingDemandId = null,
 }: PriorityRankingSectionProps) {
   const hasItems = items !== undefined;
+  const canEdit = onEditDemand !== undefined;
+  const isActionBusy = loadingDemandId !== null;
   const chartData: PriorityChartDatum[] = hasItems
     ? aggregatePriorityByBand(items).map((bucket) => ({
         band: bucket.band,
@@ -132,18 +147,30 @@ export function PriorityRankingSection({
   const topActiveDemands = hasItems ? getTopActivePriorityDemands(items, 5) : [];
 
   return (
-    <Card className={cn(isFetching && hasItems && "opacity-80 transition-opacity")}>
+    <Card
+      id="section-priority"
+      className={cn(
+        "scroll-mt-6",
+        isFetching && hasItems && "opacity-80 transition-opacity",
+      )}
+    >
       <CardHeader className="pb-4">
-        <CardTitle>Prioridade e Ranking do Portfólio</CardTitle>
+        <div className="flex items-center gap-1.5">
+          <CardTitle>Prioridade e Fila do Portfólio</CardTitle>
+          <InsightInfoPopover
+            title="Como funciona a priorização"
+            items={PRIORITY_INFO_ITEMS}
+          />
+        </div>
         <CardDescription>
-          Distribuição por faixa de prioridade (ativas vs. total no escopo) e as
-          5 demandas prioritárias da fila ativa.
+          O que atacar primeiro: distribuição por faixa (P1 a P4) e as 5
+          demandas ativas mais prioritárias.
         </CardDescription>
       </CardHeader>
 
       <CardContent>
         {isLoading && !hasItems ? (
-          <InsightSectionSkeleton label="Carregando prioridade e ranking do portfólio" />
+          <InsightSectionSkeleton label="Carregando prioridade e fila do portfólio" />
         ) : error && !hasItems ? (
           <InsightSectionError
             error={error}
@@ -247,6 +274,9 @@ export function PriorityRankingSection({
                         <TableHead className="text-right">Score</TableHead>
                         <TableHead className="text-right">Prazo</TableHead>
                         <TableHead className="text-right">Faixa</TableHead>
+                        {canEdit ? (
+                          <TableHead className="text-right">Ação</TableHead>
+                        ) : null}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -256,9 +286,16 @@ export function PriorityRankingSection({
                             #{demand.active_priority_rank ?? index + 1}
                           </TableCell>
                           <TableCell>
-                            <div className="font-medium text-foreground">
+                            <button
+                              type="button"
+                              disabled={isActionBusy}
+                              onClick={() => {
+                                onInspectDemand(demand.demand_id);
+                              }}
+                              className="cursor-pointer rounded-xs text-left font-medium text-foreground underline-offset-2 transition-colors hover:text-[#0F3D4C] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F3D4C] disabled:cursor-wait disabled:opacity-60"
+                            >
                               {demand.project_name}
-                            </div>
+                            </button>
                             <div className="text-xs text-muted-foreground tabular-nums">
                               {demand.area_name}
                               {demand.external_item_code !== null
@@ -284,6 +321,20 @@ export function PriorityRankingSection({
                               {demand.priority_band}
                             </Badge>
                           </TableCell>
+                          {onEditDemand ? (
+                            <TableCell className="text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                disabled={isActionBusy}
+                                onClick={() => {
+                                  onEditDemand(demand.demand_id);
+                                }}
+                                className="cursor-pointer rounded-xs text-xs font-medium text-[#0F3D4C] underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F3D4C] disabled:cursor-wait disabled:opacity-60"
+                              >
+                                Corrigir
+                              </button>
+                            </TableCell>
+                          ) : null}
                         </TableRow>
                       ))}
                     </TableBody>

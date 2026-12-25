@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import {
   Bar,
   BarChart,
@@ -14,6 +15,7 @@ import {
   formatDays,
   formatInteger,
 } from "@/components/insights/chart-theme";
+import { InsightInfoPopover } from "@/components/insights/InsightInfoPopover";
 import {
   InsightSectionEmpty,
   InsightSectionError,
@@ -41,6 +43,7 @@ import {
   type AggregatedOwnerWorkload,
 } from "@/lib/insights-aggregations";
 import { cn } from "@/lib/utils";
+import type { AreaCode } from "@/schemas/demand";
 import type { WorkloadInsightItem } from "@/schemas/insight";
 
 export interface WorkloadConflictsSectionProps {
@@ -49,6 +52,7 @@ export interface WorkloadConflictsSectionProps {
   isFetching?: boolean;
   error: Error | null;
   onRetry: () => void;
+  selectedArea?: AreaCode | "";
 }
 
 interface WorkloadTooltipPayloadEntry {
@@ -58,6 +62,24 @@ interface WorkloadTooltipPayloadEntry {
 interface WorkloadTooltipProps {
   readonly active?: boolean;
   readonly payload?: readonly WorkloadTooltipPayloadEntry[];
+}
+
+const WORKLOAD_INFO_ITEMS = [
+  "A carga em dias estimados é consolidada por responsável único, evitando dupla contagem quando a pessoa atua em mais de uma área.",
+  "Conflito exclusivo é sinalizado quando o responsável acumula 2 ou mais demandas ativas com dedicação exclusiva simultânea.",
+  "A verificação de exclusividade considera todas as áreas da empresa, mesmo quando há um filtro de área aplicado no painel.",
+] as const;
+
+function buildOwnerDemandsUrl(
+  ownerName: string,
+  selectedArea: AreaCode | "",
+): string {
+  const params = new URLSearchParams();
+  params.set("owner", ownerName);
+  if (selectedArea !== "") {
+    params.set("area", selectedArea);
+  }
+  return `/demands?${params.toString()}`;
 }
 
 function WorkloadTooltip({ active, payload }: WorkloadTooltipProps) {
@@ -116,20 +138,37 @@ export function WorkloadConflictsSection({
   isFetching = false,
   error,
   onRetry,
+  selectedArea = "",
 }: WorkloadConflictsSectionProps) {
   const hasItems = items !== undefined;
   const owners = hasItems ? aggregateWorkloadByOwner(items) : [];
+  const chartOwners = owners.filter((owner) => owner.active_estimated_days > 0);
   const conflictCount = hasItems ? countOwnersWithExclusiveConflict(items) : 0;
-  const chartHeight = Math.min(420, Math.max(220, owners.length * 40 + 40));
+  const chartHeight = Math.min(
+    420,
+    Math.max(220, chartOwners.length * 40 + 40),
+  );
 
   return (
-    <Card className={cn(isFetching && hasItems && "opacity-80 transition-opacity")}>
+    <Card
+      id="section-workload"
+      className={cn(
+        "scroll-mt-6",
+        isFetching && hasItems && "opacity-80 transition-opacity",
+      )}
+    >
       <CardHeader className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
-          <CardTitle>Carga de Trabalho e Conflitos Exclusivos</CardTitle>
+          <div className="flex items-center gap-1.5">
+            <CardTitle>Carga da Equipe e Conflitos Exclusivos</CardTitle>
+            <InsightInfoPopover
+              title="Como é calculada a carga da equipe"
+              items={WORKLOAD_INFO_ITEMS}
+            />
+          </div>
           <CardDescription>
-            Consolidação por responsável único (sem dupla contagem entre áreas),
-            destacando conflitos de dedicação exclusiva simultânea.
+            Quem está sobrecarregado: dias estimados em aberto e alertas de
+            dedicação exclusiva simultânea.
           </CardDescription>
         </div>
 
@@ -145,7 +184,7 @@ export function WorkloadConflictsSection({
 
       <CardContent>
         {isLoading && !hasItems ? (
-          <InsightSectionSkeleton label="Carregando carga de trabalho e conflitos exclusivos" />
+          <InsightSectionSkeleton label="Carregando carga da equipe e conflitos exclusivos" />
         ) : error && !hasItems ? (
           <InsightSectionError
             error={error}
@@ -172,68 +211,72 @@ export function WorkloadConflictsSection({
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className="inline-block h-2.5 w-2.5 rounded-xs"
-                      style={{ backgroundColor: CHART_COLORS.semanticWarning }}
+                      style={{ backgroundColor: CHART_COLORS.semanticDanger }}
                     />
                     Conflito exclusivo
                   </span>
                 </div>
               </div>
 
-              <div className="w-full min-w-0">
-                <ResponsiveContainer
-                  width="100%"
-                  height={chartHeight}
-                  minWidth={0}
-                >
-                  <BarChart
-                    data={owners}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
+              {chartOwners.length === 0 ? (
+                <InsightSectionEmpty message="Nenhum responsável com dias estimados em aberto no filtro selecionado." />
+              ) : (
+                <div className="w-full min-w-0">
+                  <ResponsiveContainer
+                    width="100%"
+                    height={chartHeight}
+                    minWidth={0}
                   >
-                    <CartesianGrid
-                      horizontal={false}
-                      strokeDasharray="3 3"
-                      stroke={CHART_COLORS.gridStroke}
-                    />
-                    <XAxis
-                      type="number"
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={{ stroke: CHART_COLORS.gridStroke }}
-                      tick={{ fill: CHART_COLORS.axisTick, fontSize: 12 }}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="owner_name"
-                      width={136}
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fill: CHART_COLORS.axisTick, fontSize: 12 }}
-                    />
-                    <Tooltip
-                      cursor={{ fill: CHART_COLORS.cursorFill }}
-                      content={<WorkloadTooltip />}
-                    />
-                    <Bar
-                      dataKey="active_estimated_days"
-                      name="Dias estimados ativos"
-                      radius={[0, 4, 4, 0]}
-                      maxBarSize={24}
+                    <BarChart
+                      data={chartOwners}
+                      layout="vertical"
+                      margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
                     >
-                      {owners.map((owner) => (
-                        <Cell
-                          key={owner.owner_id}
-                          fill={
-                            owner.has_exclusive_conflict
-                              ? CHART_COLORS.semanticWarning
-                              : CHART_COLORS.petrolPrimary
-                          }
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+                      <CartesianGrid
+                        horizontal={false}
+                        strokeDasharray="3 3"
+                        stroke={CHART_COLORS.gridStroke}
+                      />
+                      <XAxis
+                        type="number"
+                        allowDecimals={false}
+                        tickLine={false}
+                        axisLine={{ stroke: CHART_COLORS.gridStroke }}
+                        tick={{ fill: CHART_COLORS.axisTick, fontSize: 12 }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="owner_name"
+                        width={136}
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fill: CHART_COLORS.axisTick, fontSize: 12 }}
+                      />
+                      <Tooltip
+                        cursor={{ fill: CHART_COLORS.cursorFill }}
+                        content={<WorkloadTooltip />}
+                      />
+                      <Bar
+                        dataKey="active_estimated_days"
+                        name="Dias estimados ativos"
+                        radius={[0, 4, 4, 0]}
+                        maxBarSize={24}
+                      >
+                        {chartOwners.map((owner) => (
+                          <Cell
+                            key={owner.owner_id}
+                            fill={
+                              owner.has_exclusive_conflict
+                                ? CHART_COLORS.semanticDanger
+                                : CHART_COLORS.petrolPrimary
+                            }
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-3 xl:col-span-6">
@@ -256,6 +299,7 @@ export function WorkloadConflictsSection({
                       <TableHead className="text-right">Críticas</TableHead>
                       <TableHead className="text-right">Dias Est.</TableHead>
                       <TableHead className="text-right">Exclusividade</TableHead>
+                      <TableHead className="text-right">Ação</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -297,6 +341,17 @@ export function WorkloadConflictsSection({
                           ) : (
                             <Badge variant="secondary">Sem exclusivas</Badge>
                           )}
+                        </TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          <Link
+                            to={buildOwnerDemandsUrl(
+                              owner.owner_name,
+                              selectedArea,
+                            )}
+                            className="rounded-xs text-xs font-medium text-[#0F3D4C] underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F3D4C]"
+                          >
+                            Ver demandas
+                          </Link>
                         </TableCell>
                       </TableRow>
                     ))}

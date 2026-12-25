@@ -18,12 +18,12 @@ export const CHART_COLORS = {
 } as const;
 
 export const SCHEDULE_RISK_COLORS: Record<ScheduleRiskStatus, string> = {
-  ATRASADA: CHART_COLORS.semanticDanger,
-  VENCE_EM_7_DIAS: CHART_COLORS.semanticWarning,
-  SEM_DATA_FINAL: CHART_COLORS.semanticWarning,
-  NO_PRAZO: CHART_COLORS.semanticSuccess,
-  CONCLUIDA: CHART_COLORS.semanticSuccess,
-  CANCELADA: CHART_COLORS.slateMid,
+  ATRASADA: "#B91C1C",
+  VENCE_EM_7_DIAS: "#B45309",
+  SEM_DATA_FINAL: "#475569",
+  NO_PRAZO: "#0F3D4C",
+  CONCLUIDA: "#15803D",
+  CANCELADA: "#94A3B8",
 };
 
 export function getPriorityBandBadgeVariant(
@@ -48,13 +48,15 @@ export function getScheduleRiskBadgeVariant(
     case "ATRASADA":
       return "destructive";
     case "VENCE_EM_7_DIAS":
-    case "SEM_DATA_FINAL":
       return "warning";
+    case "SEM_DATA_FINAL":
+      return "secondary";
     case "NO_PRAZO":
+      return "info";
     case "CONCLUIDA":
       return "success";
     case "CANCELADA":
-      return "secondary";
+      return "outline";
   }
 }
 

@@ -18,6 +18,7 @@ import {
   formatSignedDays,
   getScheduleRiskBadgeVariant,
 } from "@/components/insights/chart-theme";
+import { InsightInfoPopover } from "@/components/insights/InsightInfoPopover";
 import {
   InsightSectionEmpty,
   InsightSectionError,
@@ -53,6 +54,9 @@ export interface ScheduleRiskSectionProps {
   isFetching?: boolean;
   error: Error | null;
   onRetry: () => void;
+  onInspectDemand: (demandId: string) => void;
+  onEditDemand?: (demandId: string) => void;
+  loadingDemandId?: string | null;
 }
 
 interface ScheduleChartDatum {
@@ -80,6 +84,12 @@ const SCHEDULE_SHORT_LABELS: Record<ScheduleRiskStatus, string> = {
   CONCLUIDA: "Concluída",
   CANCELADA: "Cancelada",
 };
+
+const SCHEDULE_INFO_ITEMS = [
+  "As demandas são classificadas em 6 estados de prazo: Atrasada, Vence em 7 dias, Sem data final, No prazo, Concluída e Cancelada.",
+  "Estouro de estimativa equivale à duração em dias corridos (data final menos data de início) menos o prazo estimado cadastrado.",
+  "A tabela exibe até 6 demandas com atraso ativo ou estouro positivo de estimativa, priorizando os maiores desvios.",
+] as const;
 
 function ScheduleRiskTooltip({ active, payload }: ScheduleTooltipProps) {
   const datum = payload?.[0]?.payload;
@@ -138,8 +148,13 @@ export function ScheduleRiskSection({
   isFetching = false,
   error,
   onRetry,
+  onInspectDemand,
+  onEditDemand,
+  loadingDemandId = null,
 }: ScheduleRiskSectionProps) {
   const hasItems = items !== undefined;
+  const canEdit = onEditDemand !== undefined;
+  const isActionBusy = loadingDemandId !== null;
   const summary = hasItems ? aggregateScheduleRisk(items) : null;
   const chartData: ScheduleChartDatum[] = summary
     ? summary.buckets.map((bucket) => ({
@@ -156,13 +171,25 @@ export function ScheduleRiskSection({
   const attentionDemands = hasItems ? getTopAttentionDemands(items, 6) : [];
 
   return (
-    <Card className={cn(isFetching && hasItems && "opacity-80 transition-opacity")}>
+    <Card
+      id="section-schedule"
+      className={cn(
+        "scroll-mt-6",
+        isFetching && hasItems && "opacity-80 transition-opacity",
+      )}
+    >
       <CardHeader className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
-          <CardTitle>Risco de Cronograma e Estouro de Estimativa</CardTitle>
+          <div className="flex items-center gap-1.5">
+            <CardTitle>Risco de Prazo e Estouro de Estimativa</CardTitle>
+            <InsightInfoPopover
+              title="Como é avaliado o risco de prazo"
+              items={SCHEDULE_INFO_ITEMS}
+            />
+          </div>
           <CardDescription>
-            Classificação de prazos em 6 faixas executivas e comparação entre
-            duração em dias corridos e prazo estimado.
+            O que venceu ou estourou o prazo: situação do cronograma e desvio
+            entre dias corridos e prazo estimado.
           </CardDescription>
         </div>
 
@@ -175,12 +202,12 @@ export function ScheduleRiskSection({
 
       <CardContent>
         {isLoading && !hasItems ? (
-          <InsightSectionSkeleton label="Carregando risco de cronograma e estouro de estimativa" />
+          <InsightSectionSkeleton label="Carregando risco de prazo e estouro de estimativa" />
         ) : error && !hasItems ? (
           <InsightSectionError
             error={error}
             onRetry={onRetry}
-            title="Falha ao carregar risco de cronograma"
+            title="Falha ao carregar risco de prazo"
           />
         ) : !items || items.length === 0 ? (
           <InsightSectionEmpty />
@@ -264,6 +291,9 @@ export function ScheduleRiskSection({
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Atraso</TableHead>
                         <TableHead className="text-right">Estouro</TableHead>
+                        {canEdit ? (
+                          <TableHead className="text-right">Ação</TableHead>
+                        ) : null}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -275,9 +305,16 @@ export function ScheduleRiskSection({
                         return (
                           <TableRow key={demand.demand_id}>
                             <TableCell>
-                              <div className="font-medium text-foreground">
+                              <button
+                                type="button"
+                                disabled={isActionBusy}
+                                onClick={() => {
+                                  onInspectDemand(demand.demand_id);
+                                }}
+                                className="cursor-pointer rounded-xs text-left font-medium text-foreground underline-offset-2 transition-colors hover:text-[#0F3D4C] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F3D4C] disabled:cursor-wait disabled:opacity-60"
+                              >
                                 {demand.project_name}
-                              </div>
+                              </button>
                               <div className="text-xs text-muted-foreground tabular-nums">
                                 {demand.area_name} · {demand.owner_name}
                                 {demand.external_item_code !== null
@@ -331,6 +368,20 @@ export function ScheduleRiskSection({
                                 <span className="text-muted-foreground">—</span>
                               )}
                             </TableCell>
+                            {onEditDemand ? (
+                              <TableCell className="text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  disabled={isActionBusy}
+                                  onClick={() => {
+                                    onEditDemand(demand.demand_id);
+                                  }}
+                                  className="cursor-pointer rounded-xs text-xs font-medium text-[#0F3D4C] underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F3D4C] disabled:cursor-wait disabled:opacity-60"
+                                >
+                                  Corrigir
+                                </button>
+                              </TableCell>
+                            ) : null}
                           </TableRow>
                         );
                       })}
