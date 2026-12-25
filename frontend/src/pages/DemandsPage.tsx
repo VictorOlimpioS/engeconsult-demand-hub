@@ -1,12 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, CheckCircle2, Plus, X } from "lucide-react";
 
+import { DeleteDemandDialog } from "@/components/demands/DeleteDemandDialog";
 import { DemandDetailDialog } from "@/components/demands/DemandDetailDialog";
 import {
   DemandFiltersBar,
   type PageSizeOption,
 } from "@/components/demands/DemandFiltersBar";
+import {
+  DemandFormDialog,
+  type DemandFormMode,
+} from "@/components/demands/DemandFormDialog";
 import { DemandsTable } from "@/components/demands/DemandsTable";
+import { formatPriorityScore } from "@/components/demands/demand-presentation";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/auth-context";
 import { useDemandsList } from "@/hooks/use-demands";
@@ -20,6 +29,11 @@ import type {
 } from "@/schemas/demand";
 
 const FILTER_DEBOUNCE_MS = 350;
+
+interface FeedbackBanner {
+  variant: "success" | "destructive";
+  message: string;
+}
 
 export function DemandsPage() {
   const { user } = useAuth();
@@ -38,6 +52,14 @@ export function DemandsPage() {
   const [selectedDemand, setSelectedDemand] = useState<DemandResponse | null>(
     null,
   );
+  const [formDialogOpen, setFormDialogOpen] = useState(false);
+  const [editingDemand, setEditingDemand] = useState<DemandResponse | null>(
+    null,
+  );
+  const [deletingDemand, setDeletingDemand] = useState<DemandResponse | null>(
+    null,
+  );
+  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
 
   const trimmedSearch = searchInput.trim();
   const trimmedOwner = ownerInput.trim();
@@ -139,6 +161,51 @@ export function DemandsPage() {
     void demandsQuery.refetch();
   };
 
+  const handleOpenCreate = () => {
+    setEditingDemand(null);
+    setFormDialogOpen(true);
+  };
+
+  const handleOpenEdit = (demand: DemandResponse) => {
+    setEditingDemand(demand);
+    setFormDialogOpen(true);
+  };
+
+  const handleOpenDelete = (demand: DemandResponse) => {
+    setDeletingDemand(demand);
+  };
+
+  const handleFormSuccess = (
+    savedDemand: DemandResponse,
+    mode: DemandFormMode,
+  ) => {
+    const formattedScore = formatPriorityScore(savedDemand.priority_score);
+    setFeedback({
+      variant: "success",
+      message:
+        mode === "create"
+          ? `Demanda criada com sucesso. Prioridade calculada pelo servidor: ${formattedScore}.`
+          : `Demanda atualizada com sucesso. Prioridade recalculada: ${formattedScore}.`,
+    });
+  };
+
+  const handleDeleteSuccess = (deletedDemand: DemandResponse) => {
+    if (selectedDemand?.id === deletedDemand.id) {
+      setSelectedDemand(null);
+    }
+
+    // Evita manter a listagem presa em página vazia ao remover o último item da página atual.
+    const currentItemsCount = data?.items.length ?? 0;
+    if (page > 1 && currentItemsCount <= 1) {
+      setPage((currentPage) => Math.max(1, currentPage - 1));
+    }
+
+    setFeedback({
+      variant: "success",
+      message: "Demanda excluída com sucesso.",
+    });
+  };
+
   const totalCount = data?.total ?? 0;
 
   return (
@@ -168,8 +235,41 @@ export function DemandsPage() {
               {isAdmin ? "Administrador" : "Somente leitura"}
             </Badge>
           ) : null}
+
+          {isAdmin ? (
+            <Button type="button" onClick={handleOpenCreate}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nova demanda
+            </Button>
+          ) : null}
         </div>
       </div>
+
+      {feedback ? (
+        <Alert
+          variant={feedback.variant}
+          role={feedback.variant === "success" ? "status" : "alert"}
+          aria-live="polite"
+          className="pr-11 shadow-xs"
+        >
+          {feedback.variant === "success" ? (
+            <CheckCircle2 aria-hidden="true" />
+          ) : (
+            <AlertCircle aria-hidden="true" />
+          )}
+          <AlertDescription className="font-medium">
+            {feedback.message}
+          </AlertDescription>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Fechar aviso"
+            className="absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-md opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </Alert>
+      ) : null}
 
       <DemandFiltersBar
         search={searchInput}
@@ -204,6 +304,9 @@ export function DemandsPage() {
         onRetry={handleRetry}
         onClearFilters={handleClearFilters}
         onViewDetails={setSelectedDemand}
+        canWrite={isAdmin}
+        onEdit={isAdmin ? handleOpenEdit : undefined}
+        onDelete={isAdmin ? handleOpenDelete : undefined}
       />
 
       <DemandDetailDialog
@@ -215,6 +318,33 @@ export function DemandsPage() {
           }
         }}
       />
+
+      {isAdmin ? (
+        <>
+          <DemandFormDialog
+            open={formDialogOpen}
+            demand={editingDemand}
+            onOpenChange={(open) => {
+              setFormDialogOpen(open);
+              if (!open) {
+                setEditingDemand(null);
+              }
+            }}
+            onSuccess={handleFormSuccess}
+          />
+
+          <DeleteDemandDialog
+            demand={deletingDemand}
+            open={deletingDemand !== null}
+            onOpenChange={(open) => {
+              if (!open) {
+                setDeletingDemand(null);
+              }
+            }}
+            onSuccess={handleDeleteSuccess}
+          />
+        </>
+      ) : null}
     </section>
   );
 }
