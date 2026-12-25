@@ -29,9 +29,13 @@ docker compose cp <arquivo.xlsx> backend:/tmp/download.xlsx             # copy t
 docker compose exec -T backend python -m app.ingestion.cli --source file --path /tmp/download.xlsx   # idempotent ingestion + quarantine
 docker compose exec -T backend python -m app.ingestion.cli --source web  # authenticated web extraction + idempotent ingestion (US-06)
 docker compose down                     # stop services
+npm --prefix frontend run dev           # start Vite dev server on :5173 with /api proxy (US-10)
+npm --prefix frontend run lint          # run ESLint on frontend/
+npm --prefix frontend run typecheck     # run TypeScript strict checks (app + node)
+npm --prefix frontend run build         # typecheck and build frontend bundle
 ```
 
-Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional shortcuts for environments with GNU Make installed; on Windows PowerShell, invoke `docker compose` directly. Frontend (`eslint`, `tsc --noEmit`, `npm run build`) commands will be added here as soon as US-10 lands. Never invent or assume unconfigured commands.
+Note: `Makefile` targets (`make up`, `make down`, `make reset`) are optional shortcuts for environments with GNU Make installed; on Windows PowerShell, invoke `docker compose` directly. Never invent or assume unconfigured commands.
 
 ## Project map
 

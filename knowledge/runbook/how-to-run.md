@@ -3,6 +3,7 @@
 ## 1. Pré-requisitos
 
 - Docker e Docker Compose v2
+- Node.js 20+ e npm (para desenvolvimento e build do frontend)
 - Git e GitHub CLI (`gh`)
 - Arquivo `.env` criado a partir de `.env.example` (nunca commitar `.env`)
 
@@ -100,3 +101,13 @@ curl -s -i -X POST http://localhost:8000/api/v1/demands \
   - `docker compose exec -T backend ruff check .`
   - `docker compose exec -T backend pytest -v`
   - `docker compose exec -T backend alembic check`
+
+## 8. Frontend (US-10)
+
+- Pré-requisito: Node.js 20+ e npm instalados localmente, com o backend ativo em `http://localhost:8000` (`docker compose up --build -d`).
+- Instalar dependências: `npm --prefix frontend install` (ou `npm install` dentro de `frontend/`).
+- Servidor de desenvolvimento: `npm --prefix frontend run dev` — sobe em `http://localhost:5173` com proxy automático do Vite encaminhando `/api` para `http://localhost:8000` (sem necessidade de CORS; alvo sobrescrevível via `VITE_API_PROXY_TARGET`).
+- Checagens de qualidade e build:
+  - Lint: `npm --prefix frontend run lint`
+  - Typecheck: `npm --prefix frontend run typecheck`
+  - Build de produção: `npm --prefix frontend run build`
