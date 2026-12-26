@@ -9,7 +9,7 @@ A planilha de origem do portfólio (`download.xlsx`) concentra erros típicos de
 
 ## Decisão
 
-Estruturamos o schema `public` em Terceira Forma Normal (3FN) com seis tabelas: `users`, `areas`, `people`, `demands`, `ingestion_runs` e `ingestion_errors`.
+O schema `public` foi estruturado em Terceira Forma Normal (3FN) com seis tabelas: `users`, `areas`, `people`, `demands`, `ingestion_runs` e `ingestion_errors`.
 
 - **Entidade única `people`:** tanto `requester_id` quanto `owner_id` referenciam `public.people` (com `full_name` único), evitando duplicação quando a mesma pessoa atua ora como solicitante, ora como responsável.
 - **`VARCHAR` com `CHECK` constraints:** todos os domínios fechados (`status`, `impact`, `urgency`, `effort`, `role` e status da carga) usam `VARCHAR` protegido por `CHECK` em vez de `ENUM` nativo do PostgreSQL, mantendo migrations Alembic diretas e reversíveis em `alembic downgrade`.

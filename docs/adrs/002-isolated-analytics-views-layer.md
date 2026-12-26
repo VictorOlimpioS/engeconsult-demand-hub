@@ -9,7 +9,7 @@ O portfólio precisa alimentar simultaneamente os painéis web da aplicação (`
 
 ## Decisão
 
-Criamos um schema dedicado `analytics`, versionado via Alembic (`002_analytics_views.py`), com quatro VIEWs BI-ready construídas apenas sobre `public.demands`, `public.areas` e `public.people` — sem nenhuma referência a `public.users`:
+Foi criado um schema dedicado `analytics`, versionado via Alembic (`002_analytics_views.py`), com quatro VIEWs BI-ready construídas apenas sobre `public.demands`, `public.areas` e `public.people` — sem nenhuma referência a `public.users`:
 
 - **`analytics.vw_priority_and_portfolio_ranking`:** classifica o portfólio em faixas a partir do `priority_score` persistido e calcula `active_priority_rank` com `DENSE_RANK()` particionado pelo status ativo (`PLANNING`, `IN_PROGRESS`, `PAUSED`). Demandas `COMPLETED` e `CANCELLED` recebem `NULL` no ranking, evitando que itens encerrados de pontuação alta empurrem a primeira demanda ativa para a segunda posição.
 - **`analytics.vw_workload_by_owner_and_area`:** consolida carga por par `(owner_id, area_id)` e usa `SUM(...) OVER (PARTITION BY owner_id)` para somar demandas ativas de dedicação exclusiva do responsável em todo o portfólio. Assim, `has_exclusive_conflict` detecta sobreposição real mesmo quando as demandas pertencem a áreas distintas.

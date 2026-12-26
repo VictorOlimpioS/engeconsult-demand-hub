@@ -9,7 +9,7 @@ O hub concentra dados operacionais do portfólio e autenticação de usuários c
 
 ## Decisão
 
-Concentramos toda a política de autenticação, autorização e auditoria no backend:
+Toda a política de autenticação, autorização e auditoria foi concentrada no backend:
 
 - **Senhas com Argon2id:** o hashing usa exclusivamente `pwdlib[argon2]` em vez de `passlib`, com verificação equalizada em tempo no login para não diferenciar usuário inexistente, senha inválida ou conta inativa.
 - **JWT estrito com `PyJWT`:** tokens são assinados com allowlist fechada em `HS256` e chave carregada como `SecretStr`, reduzindo risco de vazamento acidental em logs ou representações de configuração.
