@@ -9,7 +9,7 @@ O projeto precisa subir localmente com um único comando, mantendo fidelidade ao
 
 ## Decisão
 
-Padronizamos a execução em Docker Compose com três serviços coordenados por healthchecks:
+A execução foi padronizada em Docker Compose com três serviços coordenados por healthchecks:
 
 - **`db` (PostgreSQL 16):** volume persistente e porta `5432` exposta no host para consumo direto por ferramentas de BI e inspeção SQL.
 - **`backend` (Python 3.12 + FastAPI):** sobe após o banco ficar saudável e executa `entrypoint.sh` idempotente (`alembic upgrade head` seguido de `python -m app.db.seed`), finalizando com `exec "$@"` para manter o Uvicorn como PID 1 e assegurar tratamento correto de sinais (`SIGTERM`).
