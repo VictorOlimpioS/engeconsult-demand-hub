@@ -6,7 +6,8 @@ gzip_min_length 1024;
 gzip_types text/plain text/css application/javascript application/json image/svg+xml;
 
 server {
-    listen 80;
+    listen ${PORT};
+    listen [::]:${PORT};
     server_name _;
 
     root /usr/share/nginx/html;

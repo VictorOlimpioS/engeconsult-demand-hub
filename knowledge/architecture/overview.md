@@ -6,7 +6,7 @@
   - `public`: tabelas operacionais e de auditoria de carga.
   - `analytics`: exclusivamente as 4 VIEWs BI-ready (isolamento total da tabela `users`).
 - **backend (Python 3.12 + FastAPI):** sobe após `db` ficar `healthy`, executa o `entrypoint.sh` idempotente (`alembic upgrade head` + `python -m app.db.seed`) e inicia o Uvicorn na porta `8000` (`${BACKEND_PORT:-8000}:8000`), com healthcheck em `http://127.0.0.1:8000/health`. Concentra API REST, SQLAlchemy 2.0, Alembic, Pydantic v2, autenticação/RBAC, logs JSON LGPD, pipeline CLI de ingestão, Pytest e Ruff.
-- **frontend (React + TypeScript + Vite + Nginx):** build multi-stage (`node:20-alpine` -> `nginx:1.27-alpine`) exposto na porta `80` (`${FRONTEND_PORT:-80}:80`), sobe após `backend` ficar `healthy`, com healthcheck em `http://127.0.0.1/index.html`. Atua como reverse proxy (`/api/*` e `/health` -> `${BACKEND_UPSTREAM}`, padrão `http://backend:8000`) com fallback SPA (`try_files`) e cabeçalhos de segurança, eliminando problemas de CORS e simulando topologia de produção.
+- **frontend (React + TypeScript + Vite + Nginx):** build multi-stage (`node:20-alpine` -> `nginx:1.27-alpine`) exposto na porta `80` (`${FRONTEND_PORT:-80}:80`; o Nginx escuta em IPv4 e IPv6 na porta da variável `PORT`, padrão `80`, que plataformas como o Railway injetam em runtime), sobe após `backend` ficar `healthy`, com healthcheck em `http://127.0.0.1/index.html`. Atua como reverse proxy (`/api/*` e `/health` -> `${BACKEND_UPSTREAM}`, padrão `http://backend:8000`) com fallback SPA (`try_files`) e cabeçalhos de segurança, eliminando problemas de CORS e simulando topologia de produção.
 
 ## 2. Segurança e LGPD por Design
 
