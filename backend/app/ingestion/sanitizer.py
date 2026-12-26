@@ -231,9 +231,6 @@ class SanitizationResult:
     duplicates_discarded: int
 
 
-# --------------------------------------------------------------------------- helpers
-
-
 def strip_accents(value: str) -> str:
     decomposed = unicodedata.normalize("NFKD", value)
     return "".join(char for char in decomposed if not unicodedata.combining(char))
@@ -279,9 +276,6 @@ def _coerce_integer(value: object) -> int | None:
     if isinstance(value, str) and _INTEGER_PATTERN.match(value.strip()):
         return int(value.strip())
     return None
-
-
-# --------------------------------------------------------------------------- field parsers
 
 
 def _parse_level(value: object, levels: Mapping[str, str], field: str) -> str:
@@ -475,8 +469,6 @@ def compute_source_hash(fields: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-# --------------------------------------------------------------------------- row sanitization
-
 _FIELD_PARSERS: tuple[tuple[str, Callable[[Any], Any]], ...] = (
     ("external_item_code", parse_external_item_code),
     (
@@ -556,9 +548,6 @@ def sanitize_rows(rows: Iterable[RawRow]) -> SanitizationResult:
         errors=tuple(errors),
         duplicates_discarded=duplicates,
     )
-
-
-# --------------------------------------------------------------------------- workbook reading
 
 
 @dataclass(frozen=True, slots=True)

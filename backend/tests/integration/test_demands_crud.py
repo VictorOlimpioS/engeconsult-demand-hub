@@ -280,7 +280,6 @@ def test_admin_full_crud_lifecycle(
     assert Decimal(updated["priority_score"]) == Decimal("100.00")
     assert updated["external_item_code"] == 702
 
-    # Ensure people get_or_create did not duplicate "Ada Lovelace".
     ada_count = len(
         db_session.scalars(select(Person).where(Person.full_name == "Ada Lovelace")).all()
     )
@@ -540,12 +539,10 @@ def test_list_demands_pagination_filters_and_sorting(
     assert out_of_range.json()["total"] == 5
     assert out_of_range.json()["total_pages"] == 3
 
-    # Filter by area_code.
     by_area = api_client.get("/api/v1/demands?area_code=SEGURANCA", headers=viewer_headers)
     assert by_area.status_code == 200
     assert [i["project_name"] for i in by_area.json()["items"]] == ["Alpha Firewall", "Gamma SSO"]
 
-    # Filter by status.
     by_status = api_client.get("/api/v1/demands?status=IN_PROGRESS", headers=viewer_headers)
     assert by_status.status_code == 200
     assert [i["project_name"] for i in by_status.json()["items"]] == [
@@ -553,7 +550,6 @@ def test_list_demands_pagination_filters_and_sorting(
         "Delta Backup",
     ]
 
-    # Filter by owner (case-insensitive partial match).
     by_owner = api_client.get("/api/v1/demands?owner=torvalds", headers=viewer_headers)
     assert by_owner.status_code == 200
     assert [i["project_name"] for i in by_owner.json()["items"]] == ["Alpha Firewall", "Gamma SSO"]
@@ -571,7 +567,6 @@ def test_list_demands_pagination_filters_and_sorting(
         assert resp.status_code == 200
         assert [i["project_name"] for i in resp.json()["items"]] == expected_names
 
-    # Sorting allowlist checks.
     by_name_asc = api_client.get(
         "/api/v1/demands?sort_by=project_name&sort_order=asc", headers=viewer_headers
     )
@@ -614,7 +609,6 @@ def test_list_demands_pagination_filters_and_sorting(
         Decimal("10.00"),
     ]
 
-    # Disallowed sort_by and invalid pagination params return 422.
     for invalid_query in (
         "sort_by=owner_id",
         "sort_order=random",
@@ -632,7 +626,6 @@ def test_validation_422_for_invalid_dates_fields_and_missing_area(
     admin = _create_user(db_session, role="admin")
     headers = _auth_headers(admin, auth_settings)
 
-    # POST with end_date < start_date -> 422.
     bad_dates_post = api_client.post(
         "/api/v1/demands",
         json=_sample_payload(start_date="2025-05-10", end_date="2025-05-09"),
@@ -641,7 +634,6 @@ def test_validation_422_for_invalid_dates_fields_and_missing_area(
     assert bad_dates_post.status_code == 422
     assert bad_dates_post.json()["code"] == "VALIDATION_ERROR"
 
-    # Invalid input fields -> 422.
     invalid_payloads = [
         _sample_payload(project_name="   "),
         _sample_payload(objective=""),
@@ -659,7 +651,6 @@ def test_validation_422_for_invalid_dates_fields_and_missing_area(
         assert resp.status_code == 422
         assert resp.json()["code"] == "VALIDATION_ERROR"
 
-    # Create valid demand to test PUT and PATCH date rules.
     created = api_client.post(
         "/api/v1/demands",
         json=_sample_payload(start_date="2025-06-10", end_date="2025-06-20"),
@@ -676,7 +667,6 @@ def test_validation_422_for_invalid_dates_fields_and_missing_area(
     assert bad_put.status_code == 422
     assert bad_put.json()["code"] == "VALIDATION_ERROR"
 
-    # PATCH setting only end_date before persisted start_date -> 422.
     bad_patch_end = api_client.patch(
         f"/api/v1/demands/{demand_id}",
         json={"end_date": "2025-06-05"},
@@ -685,7 +675,6 @@ def test_validation_422_for_invalid_dates_fields_and_missing_area(
     assert bad_patch_end.status_code == 422
     assert bad_patch_end.json()["code"] == "VALIDATION_ERROR"
 
-    # PATCH setting only start_date after persisted end_date -> 422.
     bad_patch_start = api_client.patch(
         f"/api/v1/demands/{demand_id}",
         json={"start_date": "2025-06-25"},
@@ -694,7 +683,6 @@ def test_validation_422_for_invalid_dates_fields_and_missing_area(
     assert bad_patch_start.status_code == 422
     assert bad_patch_start.json()["code"] == "VALIDATION_ERROR"
 
-    # PATCH explicitly setting a non-nullable field to null -> 422.
     bad_patch_null = api_client.patch(
         f"/api/v1/demands/{demand_id}",
         json={"project_name": None},
@@ -811,7 +799,6 @@ def test_delete_in_progress_demand_returns_409_and_keeps_record_persisted(
     assert get_after_block.json()["id"] == demand_id
     assert get_after_block.json()["status"] == "IN_PROGRESS"
 
-    # Pausing the demand unlocks deletion cleanly.
     pause_response = api_client.patch(
         f"/api/v1/demands/{demand_id}",
         json={"status": "PAUSED"},

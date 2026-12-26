@@ -23,8 +23,8 @@ A stack completa executa 3 containers coordenados por healthchecks: `db` (Postgr
 - Verificar saúde dos 3 serviços: `docker compose ps` (aguardar `db`, `backend` e `frontend` em estado `healthy`).
 - **Startup automático (`backend/entrypoint.sh`):** assim que `db` fica `healthy`, o `backend` executa `alembic upgrade head` e `python -m app.db.seed` de forma idempotente antes de iniciar o Uvicorn. O `frontend` só inicia após `backend` responder `200` no healthcheck `/health`.
 - **Acesso principal (porta 80):** abra `http://localhost` no navegador.
-  - O Nginx serve o SPA estático com fallback `try_files` (rotas `/`, `/demands`, `/insights`), cabeçalhos de segurança (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) e `server_tokens off`.
-  - `/api/*` e `/health` são encaminhados via proxy reverso para `BACKEND_UPSTREAM` (`http://backend:8000`), preservando o prefixo `/api` e eliminando CORS.
+  - O Nginx serve o SPA estático com fallback `try_files` (rotas `/`, `/demands`, `/insights`), cabeçalhos de segurança (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) e `server_tokens off`, escutando em IPv4 e IPv6 na porta da variável `PORT` (padrão `80`, filtrada via `NGINX_ENVSUBST_FILTER="^(BACKEND_UPSTREAM|PORT)$"`).
+  - `/api/*` e `/health` são encaminhados via proxy reverso para `BACKEND_UPSTREAM` (`http://backend:8000`, com `proxy_ssl_server_name on` para upstreams HTTPS), preservando o prefixo `/api` e eliminando CORS.
 - **Sobrescrever portas do host** (no `.env` ou no shell, caso alguma porta padrão esteja ocupada):
   - `FRONTEND_PORT` (padrão `80`) — ex. no PowerShell: `$env:FRONTEND_PORT='8080'; docker compose up --build -d`
   - `BACKEND_PORT` (padrão `8000`) — acesso direto à API FastAPI
@@ -50,7 +50,7 @@ A stack completa executa 3 containers coordenados por healthchecks: `db` (Postgr
   - Executar seed idempotente (5 áreas canônicas, 1 admin, 1 viewer com Argon2id): `docker compose exec -T backend python -m app.db.seed`
 - Checagens automatizadas do backend:
   - Lint: `docker compose exec -T backend ruff check .`
-  - Testes completos: `docker compose exec -T backend pytest -v` (testes de integração executam `alembic upgrade head` automaticamente)
+  - Testes completos: `docker compose exec -T backend pytest -v` (240 testes; testes de integração executam `alembic upgrade head` automaticamente)
   - Teste isolado de health degradado: `docker compose exec -T backend pytest tests/unit/test_health.py::test_health_returns_503_when_database_is_down -v`
 
 ## 5. Pipeline CLI de Ingestão
@@ -125,12 +125,12 @@ curl -s -i -X POST http://localhost/api/v1/demands \
 - Checagens de qualidade e build local do frontend:
   - Lint: `npm --prefix frontend run lint`
   - Typecheck: `npm --prefix frontend run typecheck`
-  - Testes (`Vitest` + `React Testing Library`): `npm --prefix frontend run test`
+  - Testes (`Vitest` + `React Testing Library`): `npm --prefix frontend run test` (42 testes)
   - Build de produção: `npm --prefix frontend run build`
 
 ## 8. Pipeline de CI (GitHub Actions)
 
-O workflow `.github/workflows/ci.yml` executa automaticamente em `push` na branch `main` e em `pull_request` direcionado a `main`, com permissão mínima (`contents: read`), `concurrency` com cancelamento automático de execuções obsoletas e dois jobs paralelos (`timeout-minutes: 10`):
+O workflow `.github/workflows/ci.yml` executa automaticamente em `push` na branch `main` e em `pull_request` direcionado a `main`, com permissão mínima (`contents: read`), `concurrency` com cancelamento automático de execuções obsoletas e dois jobs paralelos (`timeout-minutes: 10`), mantendo o CI verde na `main` com 282 testes automatizados (240 backend + 42 frontend):
 
 - **Job `backend` (Python 3.12 + PostgreSQL 16):** sobe um service container `postgres:16` com healthcheck (`pg_isready`) e variáveis efêmeras exclusivas de CI (`DATABASE_URL`, `JWT_*` e `SEED_*`, sem `.env` nem `PORTAL_*`), instala `.[dev]` e executa em ordem: `ruff check .`, `alembic upgrade head`, `alembic check`, `python -m app.db.seed` e `pytest -v`.
 - **Job `frontend` (Node.js 20):** instala dependências com `npm ci` e executa em ordem: `npm run lint`, `npm run typecheck`, `npm run test` e `npm run build`.

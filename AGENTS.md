@@ -2,7 +2,7 @@
 
 Full-stack platform for automated data collection, idempotent sanitization, RBAC demand management, and BI-ready SQL analytics for IT portfolio demands.
 
-**Stack:** Python 3.12 · FastAPI · SQLAlchemy 2.0 · Alembic · Pydantic v2 · PostgreSQL 16 · React · TypeScript (strict) · Vite · Tailwind CSS · shadcn/ui · Nginx · Docker Compose · Pytest · Ruff
+**Stack:** Python 3.12 · FastAPI · SQLAlchemy 2.0 · Alembic · Pydantic v2 · PostgreSQL 16 · React · TypeScript (strict) · Vite · Tailwind CSS · shadcn/ui · Nginx · Docker Compose · Pytest · Vitest · Ruff · GitHub Actions
 Artifact language: Brazilian Portuguese
 
 ## Start here
@@ -73,6 +73,7 @@ demand = Demand(**payload.model_dump())  # allows spoofing created_by / priority
 
 - Backend tests live under `backend/tests/` (`unit/` for pure logic without DB/network; `integration/` for PostgreSQL, Alembic, RBAC, and API routes).
 - Frontend tests live under `frontend/src/**/__tests__/` using Vitest and React Testing Library.
+- Verified baseline on `main`: 282 automated tests (240 backend + 42 frontend) passing in GitHub Actions CI (`.github/workflows/ci.yml`).
 - Every critical flow requires automated tests: 7 sanitization rules, 2-run idempotency, quarantine errors, RBAC (401/403), CRUD, and the 4 `analytics` VIEWs.
 - Never delete, comment out, skip, or weaken an existing test to make a check pass.
 

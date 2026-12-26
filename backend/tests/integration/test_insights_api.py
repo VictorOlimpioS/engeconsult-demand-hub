@@ -448,7 +448,6 @@ def test_priority_insights_fields_ranking_and_filters(
     assert completed_items[0]["is_active"] is False
     assert completed_items[0]["active_priority_rank"] is None
 
-    # Filter: only_active=true
     active_response = api_client.get(
         "/api/v1/insights/priority",
         params={"only_active": "true"},
@@ -460,7 +459,6 @@ def test_priority_insights_fields_ranking_and_filters(
     assert all(item["is_active"] is True for item in active_body["items"])
     assert [item["active_priority_rank"] for item in active_body["items"]] == [1, 2, 3, 4]
 
-    # Filter: area_code + priority_band
     filtered_response = api_client.get(
         "/api/v1/insights/priority",
         params={"area_code": "TI", "priority_band": "P1 - Crítica"},
@@ -498,7 +496,6 @@ def test_workload_insights_cross_area_conflict_and_filters(
     # Pairs: (Alice, TI), (Alice, SEGURANCA), (Bruno, TI), (Bruno, INFRA), (Carla, DEV), (Carla, TI)
     assert all_body["total"] == 6
 
-    # Filter: only_conflicts=true returns only Alice's 2 area rows
     conflicts_response = api_client.get(
         "/api/v1/insights/workload",
         params={"only_conflicts": "true"},
@@ -514,7 +511,6 @@ def test_workload_insights_cross_area_conflict_and_filters(
         assert item["active_exclusive_demands"] == 1
         assert item["owner_total_active_exclusive_demands"] == 2
 
-    # Filter: only_conflicts=true + area_code=SEGURANCA
     area_conflict = api_client.get(
         "/api/v1/insights/workload",
         params={"only_conflicts": "true", "area_code": "SEGURANCA"},
@@ -643,7 +639,6 @@ def test_anomalies_insights_flags_summary_and_filters(
     assert seg_body["items"][0]["anomaly_count"] == 0
     assert seg_body["items"][0]["anomaly_summary"] is None
 
-    # Empty result when filtering anomalies in a clean area
     clean_only = api_client.get(
         "/api/v1/insights/anomalies",
         params={"only_anomalies": "true", "area_code": "SEGURANCA"},

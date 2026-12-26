@@ -153,12 +153,10 @@ describe("AnomaliesGovernanceSection", () => {
       // Header row + 1 matching body row.
       expect(within(table).getAllByRole("row")).toHaveLength(2);
 
-      // Clicking the active rule card again clears the rule filter.
       await user.click(cardButton);
       expect(cardButton).toHaveAttribute("aria-pressed", "false");
     }
 
-    // Unchecking "Somente com anomalias" shows clean demands as well.
     await user.click(onlyAnomaliesCheckbox);
     expect(onlyAnomaliesCheckbox).not.toBeChecked();
     expect(screen.getByText("6 de 6 demandas")).toBeInTheDocument();

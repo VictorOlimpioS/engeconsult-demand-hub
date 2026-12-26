@@ -271,7 +271,6 @@ describe("insights-csv", () => {
         }
 
         const execBytes = await readBlobAsBytes(execBlob);
-        // UTF-8 BOM bytes: 0xEF, 0xBB, 0xBF
         expect(Array.from(execBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
 
         const execTextWithBom = new TextDecoder("utf-8", {
