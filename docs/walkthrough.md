@@ -9,6 +9,14 @@ Pré-requisitos:
 
 ---
 
+## Demonstração e Guia Rápido de Uso
+
+O tour abaixo (~57s) foi gravado por uma rotina automatizada em **Playwright** sobre o ambiente Docker local e serve também como um guia visual rápido de uso da plataforma. Ele percorre login, a diferença entre os perfis `admin` e `viewer`, filtros, `Insights` com correção inline recalculando sem F5, drill-down, modal somente leitura e responsividade em Tablet (`768px`) e Mobile (`390px`).
+
+https://github.com/user-attachments/assets/2f8de81f-2028-4bf7-bfaa-d1e0e444a397
+
+---
+
 ## Etapa 1 — Login e Sessão (`/login`)
 
 1. Abra uma janela do navegador em `http://localhost/demands` sem estar autenticado.
@@ -17,7 +25,7 @@ Pré-requisitos:
 4. Informe as credenciais de `admin` configuradas no seu `.env` e clique em **Entrar**.
 5. Já dentro de `/demands`, pressione **F5** (recarregar a página) e confirme que a sessão continua ativa: o `AuthProvider` revalida o token salvo no `sessionStorage` chamando `GET /api/v1/auth/me` antes de liberar a tela.
 
-![Tela de login em Desktop 1440x900](images/01-login-desktop.png)
+![Tela de login em Desktop 1024x640](images/01-login-desktop.png)
 
 ---
 
@@ -30,7 +38,7 @@ Pré-requisitos:
 5. Teste a trava de exclusão em demanda ativa: no menu **...** de uma demanda com status **Em andamento** (por exemplo, `Projeto Neoenergia`, Item `#7`), tente excluir e confirme o bloqueio (`HTTP 409 DEMAND_CONFLICT`, exigindo pausar ou cancelar a demanda antes da remoção).
 6. Por fim, abra o menu **...** da demanda de teste criada no passo 3 (em **Planejamento**) e exclua-a normalmente (`HTTP 204 No Content`), deixando o portfólio limpo novamente com os 30 registros originais.
 
-![Listagem de demandas logado como admin em Desktop 1440x900](images/02-demands-admin-desktop.png)
+![Listagem de demandas logado como admin em Desktop 1024x640](images/02-demands-admin-desktop.png)
 
 ---
 
@@ -44,9 +52,9 @@ Pré-requisitos:
 6. Como `admin`, clique em **Corrigir** em uma linha da tabela de anomalias, ajuste o dado no modal (por exemplo, informe uma data final ou corrija o progresso) e salve. Observe que os contadores de conformidade, cards de regra e gráficos são recalculados na hora sem precisar pressionar F5.
 7. No topo da página, abra **Exportar CSV** e baixe o **Relatório Executivo** ou a **Auditoria de Anomalias**. Abra o arquivo em um editor de texto ou planilha e confirme o formato UTF-8 limpo e a proteção contra Formula Injection (células iniciadas por `=`, `+`, `-` ou `@` são neutralizadas antes da gravação).
 
-![Visao geral de Insights com os 4 KPIs e graficos em Desktop 1440x900](images/03-insights-overview-desktop.png)
+![Visão geral de Insights com os 4 KPIs e gráficos em Desktop 1024x640](images/03-insights-overview-desktop.png)
 
-![Secao de Qualidade Cadastral e Governanca com cards de regras e botao Corrigir em Desktop 1440x900](images/04-insights-anomalies-desktop.png)
+![Seção de Qualidade Cadastral e Governança com cards de regras e botão Corrigir em Desktop 1024x640](images/04-insights-anomalies-desktop.png)
 
 ---
 
@@ -68,7 +76,7 @@ curl -i -X POST http://localhost/api/v1/demands \
   -d '{"project_name":"Teste RBAC","objective":"Validar 403","area_code":"TI","requester_name":"Solicitante","owner_name":"Responsavel","status":"PLANNING","impact":"LOW","urgency":"LOW","effort":"LOW","requires_exclusive_dedication":false,"estimated_days":5,"start_date":"2026-01-10","progress_pct":"0.00"}'
 ```
 
-![Listagem de demandas logado como viewer em Desktop 1440x900](images/05-demands-viewer-desktop.png)
+![Listagem de demandas logado como viewer em Desktop 1024x640](images/05-demands-viewer-desktop.png)
 
 ---
 
@@ -80,7 +88,7 @@ Valide a adaptação de layout no DevTools do navegador (ou redimensionando a ja
 - **Tela `/demands`:** no Desktop, os 5 filtros ficam em uma linha horizontal com a tabela completa abaixo; no Tablet, os filtros quebram de forma equilibrada mantendo a tabela rolável horizontalmente; no Mobile, o botão `+ Nova demanda` e todos os filtros empilham em largura total sem cortar controles.
 - **Tela `/insights`:** os 4 KPIs passam de 4 colunas no Desktop para grade `2x2` no Tablet e coluna única no Mobile; o seletor de área, `Exportar CSV` e `Atualizar` empilham no Mobile e os gráficos Recharts recalculam sua largura automaticamente.
 
-| Tela | Desktop (`1440x900`) | Tablet (`768x1024`) | Mobile (`390x844`) |
+| Tela | Desktop (`1024x640`) | Tablet (`768x1024`) | Mobile (`390x844`) |
 | --- | --- | --- | --- |
 | `/demands` | ![Demands Desktop](images/02-demands-admin-desktop.png) | ![Demands Tablet](images/06-demands-tablet.png) | ![Demands Mobile](images/07-demands-mobile.png) |
 | `/insights` | ![Insights Desktop](images/03-insights-overview-desktop.png) | ![Insights Tablet](images/08-insights-tablet.png) | ![Insights Mobile](images/09-insights-mobile.png) |
