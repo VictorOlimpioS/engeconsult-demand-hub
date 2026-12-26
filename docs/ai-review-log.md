@@ -27,3 +27,12 @@ Sempre que uma sugestão de IA apresentar problemas de segurança, SQL, tipagem,
 - **Sugestão da IA:** Na migration `001_initial_schema.py`, o Construtor declarou `CheckConstraint(..., name="ck_<tabela>_<campo>")` sobre uma `Base.metadata` que já definia `naming_convention` com `"ck": "ck_%(table_name)s_%(constraint_name)s"`, cobriu nos testes de integração apenas 4 das 8 `CHECK` constraints e tipou `seed_admin_password` e `seed_viewer_password` como `str | None` em `Settings`.
 - **Problema identificado:** O PostgreSQL criou constraints com prefixo duplicado (`ck_demands_ck_demands_status`, `ck_users_ck_users_role`, entre outras), 4 constraints de domínio ficaram sem prova automatizada (`impact`, `urgency`, `effort` e `ingestion_runs.status`), e senhas em `str` puro aumentavam o risco de exposição acidental em `repr(settings)` ou tracebacks.
 - **Correção aplicada:** Alinhei os nomes das 8 `CHECK` constraints à `naming_convention` em `001_initial_schema.py` (validando os nomes finais no PostgreSQL após `alembic downgrade base` e `alembic upgrade head`), expandi `test_schema_and_seed.py` para cobrir todas as 8 constraints além do prefixo `$argon2id$` e dos 5 códigos canônicos no seed, e migrei as senhas do seed em `backend/app/core/config.py` para `pydantic.SecretStr`.
+
+## Registro #3 — PR #31 (Upstream `.internal` em IPv6 incompatível com Uvicorn em IPv4)
+
+- **Data:** 2026-12-25
+- **História / PR:** PR #31 (deploy temporário de homologação na Railway)
+- **Ferramenta de IA:** Assistente da Railway
+- **Sugestão da IA:** Durante o ajuste do container frontend na Railway, o assistente sugeriu configurar `BACKEND_UPSTREAM=http://backend.railway.internal:8080` no Nginx para encaminhar as requisições pela rede interna.
+- **Problema identificado:** A rede `.internal` da Railway trafega em IPv6, enquanto o Uvicorn do backend sobe vinculado a `0.0.0.0` (IPv4), o que causaria erro `502 Bad Gateway` no proxy reverso.
+- **Correção aplicada:** Recusei a sugestão antes da aplicação. Mantive o `BACKEND_UPSTREAM` via HTTPS com `proxy_ssl_server_name on` em `frontend/nginx.conf.template`, preservei o PostgreSQL na rede privada e mantive no PR #31 apenas a escuta dinâmica da variável `PORT` em IPv4 e IPv6 no Nginx.

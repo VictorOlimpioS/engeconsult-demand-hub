@@ -90,7 +90,6 @@ describe("PersonCombobox", () => {
     expect(input).toHaveAttribute("aria-expanded", "true");
     expect(within(listbox).getAllByRole("option")).toHaveLength(3);
 
-    // First ArrowDown highlights index 0 ("João Silva"), second highlights index 1 ("Maria José").
     await user.keyboard("{ArrowDown}");
     const firstActiveId = input.getAttribute("aria-activedescendant");
     expect(firstActiveId).toBeTruthy();
@@ -112,7 +111,6 @@ describe("PersonCombobox", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(input).toHaveAttribute("aria-expanded", "false");
 
-    // Reopen with ArrowDown and dismiss with Escape without altering selection.
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
 

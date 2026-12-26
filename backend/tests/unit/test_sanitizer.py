@@ -44,9 +44,6 @@ def make_row(row_number: int = 2, **overrides: Any) -> RawRow:
     return RawRow(row_number=row_number, values=values, raw_payload=payload)
 
 
-# --------------------------------------------------------------------------- priority score
-
-
 @pytest.mark.parametrize(
     ("impact", "urgency", "effort", "expected"),
     [
@@ -76,9 +73,6 @@ def test_calculate_priority_score_rejects_unknown_levels(
 ) -> None:
     with pytest.raises(ValueError):
         calculate_priority_score(impact, urgency, effort)
-
-
-# --------------------------------------------------------------------------- rule 1
 
 
 @pytest.mark.parametrize(
@@ -116,9 +110,6 @@ def test_rule1_rejects_unknown_levels(parser: Callable[[object], str], raw: obje
         parser(raw)
 
 
-# --------------------------------------------------------------------------- rule 2
-
-
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -143,9 +134,6 @@ def test_rule2_exclusive_dedication_spellings(raw: object, expected: bool) -> No
 def test_rule2_rejects_unknown_dedication(raw: object) -> None:
     with pytest.raises(FieldValidationError):
         sanitizer.parse_exclusive_dedication(raw)
-
-
-# --------------------------------------------------------------------------- rule 3
 
 
 @pytest.mark.parametrize(
@@ -176,9 +164,6 @@ def test_rule3_rejects_unknown_area(raw: object) -> None:
         sanitizer.parse_area_code(raw)
 
 
-# --------------------------------------------------------------------------- rule 4
-
-
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [("10 dias", 10), ("1 dia", 1), (" 30 DIAS ", 30), ("5", 5), (15, 15), (7.0, 7)],
@@ -191,9 +176,6 @@ def test_rule4_estimated_days_extracts_positive_integer(raw: object, expected: i
 def test_rule4_rejects_invalid_or_non_positive_days(raw: object) -> None:
     with pytest.raises(FieldValidationError):
         sanitizer.parse_estimated_days(raw)
-
-
-# --------------------------------------------------------------------------- rule 5
 
 
 @pytest.mark.parametrize(
@@ -232,9 +214,6 @@ def test_rule5_percent_formatted_cell_is_scaled(make_workbook: Callable[..., byt
     assert result.valid[0].progress_pct == Decimal("66.70")
 
 
-# --------------------------------------------------------------------------- rule 6
-
-
 @pytest.mark.parametrize(
     "raw",
     [datetime(2025, 3, 10, 0, 0), date(2025, 3, 10), "10/03/2025", "2025-03-10",
@@ -267,18 +246,12 @@ def test_rule6_invalid_end_date_is_rejected() -> None:
         sanitizer.parse_end_date("32/01/2025")
 
 
-# --------------------------------------------------------------------------- rule 7
-
-
 @pytest.mark.parametrize("spreadsheet_priority", [0, "0", 99, None])
 def test_rule7_priority_column_is_ignored_and_recalculated(spreadsheet_priority: object) -> None:
     demand = sanitizer.sanitize_row(make_row(priority=spreadsheet_priority))
 
     assert demand.priority_score == calculate_priority_score("HIGH", "MEDIUM", "MEDIUM")
     assert demand.priority_score == Decimal("65.00")
-
-
-# --------------------------------------------------------------------------- status and text
 
 
 @pytest.mark.parametrize(
@@ -330,9 +303,6 @@ def test_sanitize_row_applies_all_rules() -> None:
     assert demand.progress_pct == Decimal("66.70")
 
 
-# --------------------------------------------------------------------------- source hash
-
-
 def test_source_hash_is_deterministic_sha256() -> None:
     first = sanitizer.sanitize_row(make_row())
     second = sanitizer.sanitize_row(make_row(row_number=20))
@@ -363,9 +333,6 @@ def test_compute_source_hash_is_independent_of_key_order() -> None:
     fields_b = {"c": None, "a": date(2025, 1, 1), "b": Decimal("1.50")}
 
     assert sanitizer.compute_source_hash(fields_a) == sanitizer.compute_source_hash(fields_b)
-
-
-# --------------------------------------------------------------------------- batch behaviour
 
 
 def test_rejected_row_keeps_json_payload_and_all_reasons() -> None:
@@ -413,9 +380,6 @@ def test_intra_batch_duplicate_invalid_last_row_does_not_replace_valid_one() -> 
     assert [d.row_number for d in result.valid] == [2]
     assert [e.row_number for e in result.errors] == [3]
     assert result.duplicates_discarded == 0
-
-
-# --------------------------------------------------------------------------- workbook reading
 
 
 def _sheet_row(item: int, **overrides: object) -> dict[str, object]:
